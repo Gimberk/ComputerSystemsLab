@@ -6,9 +6,9 @@
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 
-#include "ext/other/imgui/imgui.h"
-#include "ext/other/imgui/imgui_impl_glfw.h"
-#include "ext/other/imgui/imgui_impl_opengl3.h"
+#include "ext/imgui/imgui.h"
+#include "ext/imgui/imgui_impl_glfw.h"
+#include "ext/imgui/imgui_impl_opengl3.h"
 #endif
 
 #include "world.h"
@@ -71,15 +71,17 @@ int main()
 {
 	thread_pool pool(cam.max_threads);
 
+	std::cout << std::thread::hardware_concurrency() << '\n' << pool.get_worker_total() << '\n';
+
 	#ifndef _MSC_VER
 		skybox sky("/csl/users/2027jfleming/Desktop/ComputerSystemsLab/RayTracer/assets/skybox.hdr", 3);
 	#else
 		skybox sky("C:\\Users\\james\\source\\repos\\RayTracer\\RayTracer\\assets\\sky_box.hdr", 2);
 	#endif
 
-	//cam.center = vec3(0.046011131, -0.122869844, -0.55681343);
-	//cam.pitch = -4.099999793;
-	//cam.yaw = -179.300001448;
+	cam.center = vec3(-0.0520725, -0.0627697, -0.56903);
+	cam.pitch = 2.1;
+	cam.yaw = -184.4;
 
 	world scene(&cam, &sky);
 

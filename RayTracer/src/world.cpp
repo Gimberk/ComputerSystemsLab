@@ -36,7 +36,7 @@ void world::create_object(const std::shared_ptr<primitive>& obj) {
 	if (obj->get_material()->emission_intensity > epsilon) emissive_objects.emplace_back(obj);
 }
 
-const bool world::find_any_hit(const ray & r, double max_t) const {
+const bool world::find_any_hit(const ray& r, double max_t) const {
 	for (const auto& obj : objects) {
 		//if (obj.get() == ignore) continue;
 
@@ -70,18 +70,15 @@ const hit_record world::intersect_world(const ray& r) const {
 	else return hit_record{ closest_so_far, closest_obj };
 }
 
-static std::atomic<uint16_t> ray_count = 0;
-
-color world::ray_color(const ray& r, const int depth, const double previous_bsdf_pdf, 
+color world::ray_color(const ray& r, const int depth, const double previous_bsdf_pdf,
 	const point3& previous_point, const bool has_previous_surface, const bool previous_was_delta) const {
-	ray_count++;
-	
+
 	if (depth >= max_ray_depth)
 		return BLACK;
 
 	hit_record record = intersect_world(r);
 
-	if (!record.object){
+	if (!record.object) {
 		if (sky->skybox_is_valid()) return sky->get_texture_sky_color(r);
 
 		return world::BLACK;
@@ -116,7 +113,7 @@ color world::ray_color(const ray& r, const int depth, const double previous_bsdf
 
 	if (diffuse_weight > 0.0) {
 		const std::shared_ptr<primitive>& light_source = sample_random_light_source();
-		if (!emissive_objects.empty()){
+		if (!emissive_objects.empty()) {
 			const point3 y = light_source->sample_random_point(); // sample a point on the light
 			const vec3 to_light = y - hit_point;
 
@@ -155,7 +152,7 @@ color world::ray_color(const ray& r, const int depth, const double previous_bsdf
 							const double bsdf_pdf = diffuse_weight * surface_cosine / utility::PI;
 
 							const double weight_light = utility::power_heuristic(light_pdf, bsdf_pdf);
-							
+
 							// and finally, voila:
 							direct = Le * fr * surface_cosine * weight_light / light_pdf;
 						}
@@ -191,7 +188,6 @@ color world::ray_color(const ray& r, const int depth, const double previous_bsdf
 }
 
 const std::vector<unsigned char>* world::generate_image(thread_pool* pool, bool output) {
-	ray_count = 0;
 	auto start = std::chrono::high_resolution_clock::now();
 
 	uint64_t frame_burn = cam->get_accumulation_count() * 12345;
@@ -200,16 +196,16 @@ const std::vector<unsigned char>* world::generate_image(thread_pool* pool, bool 
 	}
 
 	// for multithreading
-	const int tile_size = 32;
+	const int tile_size = 64;
 	const int tiles_x = (cam->image_width + tile_size - 1) / tile_size;
 	const int tiles_y = (cam->image_height + tile_size - 1) / tile_size;
 
 	std::vector<std::future<void>> frame_futures;
 	frame_futures.reserve(tiles_x * tiles_y);
-	
+
 	// create a pool of tiles to be rendered
-	for (int y = 0; y < cam->image_height; y += tile_size){
-		for (int x = 0; x < cam->image_width; x += tile_size){
+	for (int y = 0; y < cam->image_height; y += tile_size) {
+		for (int x = 0; x < cam->image_width; x += tile_size) {
 			int end_x = std::min(x + tile_size, cam->image_width);
 			int end_y = std::min(y + tile_size, cam->image_height);
 
@@ -221,16 +217,16 @@ const std::vector<unsigned char>* world::generate_image(thread_pool* pool, bool 
 	for (auto& future : frame_futures) future.wait();
 
 	cam->increment_accumulation_count(); // only call once the frame is finished, not every time you update a pixel, dumbass. god damn.
-										 // well that's rather mean
+	// well that's rather mean
 
-	/*
-	if (!output){
-		auto end = std::chrono::high_resolution_clock::now();
-		time_for_last_frame = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count() * 1e-9;
+/*
+if (!output){
+	auto end = std::chrono::high_resolution_clock::now();
+	time_for_last_frame = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count() * 1e-9;
 
-		return nullptr;
-	}
-	*/
+	return nullptr;
+}
+*/
 
 	const std::vector<color>& accumulation = cam->get_final_accumulation();
 	for (int y = 0; y < cam->image_height; y++) {
@@ -262,8 +258,8 @@ const std::vector<unsigned char>* world::generate_image(thread_pool* pool, bool 
 }
 
 void world::process_pixel_subsection(int start_x, int end_x, int start_y, int end_y) {
-	for (int row = start_y; row < end_y; row++){
-		for (int c = start_x; c < end_x; c++){
+	for (int row = start_y; row < end_y; row++) {
+		for (int c = start_x; c < end_x; c++) {
 			auto pixel_center = cam->pixel00_location + cam->pixel_delta_u * c + cam->pixel_delta_v * row;
 			color average_color(0, 0, 0); // averaging the randomness of ray reflections fixes the jagged edges
 

@@ -32,6 +32,8 @@ public:
 		return res;
 	}
 
+	const size_t get_worker_total() const { return workers.size(); }
+
 	~thread_pool();
 
 private:
