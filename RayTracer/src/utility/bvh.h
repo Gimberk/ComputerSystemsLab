@@ -9,7 +9,7 @@ class bvh {
 public:
 	explicit bvh(const std::vector<std::shared_ptr<triangle>>& triangles);
 
-	const hit_record intersect(const ray& r) const;
+	const hit_record intersect(const ray& r);
 
 	struct node {
 		aabb bounds;
@@ -32,5 +32,5 @@ public:
 
 	int build(int start, int end);
 
-	const hit_record intersect_node(const int index, const ray& r) const;
+	const hit_record intersect_node(const int index, const ray& r);
 };

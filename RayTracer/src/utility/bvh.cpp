@@ -64,14 +64,14 @@ bvh::bvh(const std::vector<std::shared_ptr<triangle>>& triangles) : tris(triangl
 	if (!indices.empty()) build(0, static_cast<int>(indices.size()));
 }
 
-const hit_record bvh::intersect(const ray& r) const {
+const hit_record bvh::intersect(const ray& r) {
 	if (nodes.empty()) return hit_record();
 
 	return intersect_node(0, r);
 }
 
-const hit_record bvh::intersect_node(const int index, const ray& r) const {
-	const node& n = nodes[index];
+const hit_record bvh::intersect_node(const int index, const ray& r) {
+	node& n = nodes[index];
 
 	if (!n.bounds.intersect(r)) return hit_record();
 
@@ -85,17 +85,42 @@ const hit_record bvh::intersect_node(const int index, const ray& r) const {
 
 			if (hit.valid && hit.t > 0.001 && hit.t < closest_t) {
 				closest_t = hit.t;
-				closest = tris[indices[i]].get();
+				closest = tri.get();
 			}
 		}
 
 		return closest == nullptr ? hit_record() : hit_record(closest_t, closest);
 	}
 
-	const hit_record a = intersect_node(n.left, r), b = intersect_node(n.right, r);
+	node& left = nodes[n.left];
+	node& right = nodes[n.right];
 
-	if (!a.valid) return b;
-	if (!b.valid) return a;
+	double left_enter, right_enter;
 
-	return a.t < b.t ? a : b;
+	const bool hit_left = left.bounds.intersect(r, left_enter);
+	const bool hit_right = right.bounds.intersect(r, right_enter);
+	if (!hit_left && !hit_right) return hit_record();	
+
+	bool visit_left_first = true;
+	if (hit_left && hit_right) visit_left_first = left_enter < right_enter;
+	else visit_left_first = hit_left;
+
+	const int first_idx = visit_left_first ? n.left : n.right;
+	const int second_idx = visit_left_first ? n.right : n.left;
+	const bool visit_second = visit_left_first ? hit_right : hit_left;
+	const double second_t_enter = visit_left_first ? right_enter : left_enter;
+
+	hit_record a_hit = intersect_node(first_idx, r);
+	const primitive* closest = a_hit.valid ? a_hit.object : nullptr;
+	double closest_t = a_hit.valid ? a_hit.t : std::numeric_limits<double>::infinity();
+
+	if (visit_second && (!a_hit.valid || second_t_enter < a_hit.t)) {
+		const hit_record b_hit = intersect_node(second_idx, r);
+		if (b_hit.valid && (!a_hit.valid || b_hit.t < a_hit.t)) {
+			closest = b_hit.object;
+			closest_t = b_hit.t;
+		}
+	}
+
+	return closest ? hit_record(closest_t, closest) : hit_record();
 }
