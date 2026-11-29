@@ -28,7 +28,7 @@ namespace utility {
 	}
 
 	inline float random_float32() {
-		thread_local uint32_t state = 3452529; // seed
+		thread_local uint32_t state = static_cast<uint32_t>(make_seed()); // seed
 
 		// some weird xorshift algorithm for fast randomness
 		// https://en.wikipedia.org/wiki/Xorshift

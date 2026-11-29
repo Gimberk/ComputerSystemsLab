@@ -38,9 +38,11 @@ void world::create_object(const std::shared_ptr<primitive>& obj) {
 
 const bool world::find_any_hit(const ray& r, double max_t) const {
 	for (const auto& obj : objects) {
+		if (obj->type == primitive_type::triangle) continue;
+
 		//if (obj.get() == ignore) continue;
 
-		if (!obj->get_material()->emission_color.near_zero()) continue;
+		//if (!obj->get_material()->emission_color.near_zero()) continue;
 
 		const hit_record hit = obj->intersect(r);
 		if (hit.valid && hit.t > epsilon && hit.t < max_t) return true;
@@ -56,6 +58,7 @@ const hit_record world::intersect_world(const ray& r) const {
 	const primitive* closest_obj = nullptr;
 
 	for (const std::shared_ptr<primitive>& obj : get_objects()) {
+		if (obj->type == primitive_type::triangle) continue;
 		//if (obj->type == primitive_type::mesh) continue;
 
 		const hit_record hit = obj->intersect(r);
@@ -107,12 +110,14 @@ color world::ray_color(const ray& r, const int depth, const double previous_bsdf
 
 	const point3 hit_point = r.point(record.t);
 	const vec3 normal = obj->get_normal(record, hit_point);
-	const color albedo = obj->get_material()->albedo;
+	const color albedo = mat->albedo;
 
 	color direct = world::BLACK;
 
 	if (diffuse_weight > 0.0) {
 		const std::shared_ptr<primitive>& light_source = sample_random_light_source();
+		const material* light_mat = light_source->get_material();
+
 		if (!emissive_objects.empty()) {
 			const point3 y = light_source->sample_random_point(); // sample a point on the light
 			const vec3 to_light = y - hit_point;
@@ -137,7 +142,7 @@ color world::ray_color(const ray& r, const int depth, const double previous_bsdf
 
 						if (!blocked) {
 							// perform the rest of NEE now that there is a direct path
-							const color Le = light_source->get_material()->emission_color * light_source->get_material()->emission_intensity;
+							const color Le = light_mat->emission_color * light_mat->emission_intensity;
 
 							const color fr = diffuse_weight * albedo / utility::PI;
 
@@ -163,9 +168,9 @@ color world::ray_color(const ray& r, const int depth, const double previous_bsdf
 	}
 
 	// compute the indirect light (BSDF)
-	const bool sample_mirror = utility::random_double64() < metallica;
+	const bool sample_mirror = metallica >= 1.0 || (metallica > 0.0 && utility::random_double64() < metallica);
 	if (sample_mirror) {
-		const vec3 incident = unit_vector(r.direction());
+		const vec3 incident = r.direction();
 		const vec3 reflected = incident - 2.0 * dot(incident, normal) * normal;
 
 		if (dot(reflected, normal) <= 0.0) return direct;

@@ -35,15 +35,16 @@ namespace utility {
 	}
 
 	inline vec3 random_cosine_direction(const vec3& normal) {
-		const double r1 = random_double64(), r2 = random_double64();
+		const double r1 = random_double64();
+		const double r2 = random_double64();
 
 		const double theta = 2.0 * PI * r1;
 
-		const double z = sqrt(1.0 - r2);
-		const double radius = sqrt(r2);
+		const double z = std::sqrt(1.0 - r2);
+		const double radius = std::sqrt(r2);
 
-		const double x = radius * cos(theta);
-		const double y = radius * sin(theta);
+		const double x = radius * std::cos(theta);
+		const double y = radius * std::sin(theta);
 
 		const vec3 w = normal;
 
@@ -52,7 +53,7 @@ namespace utility {
 		const vec3 u = unit_vector(cross(a, w));
 		const vec3 v = cross(u, w);
 
-		return unit_vector(u * x + v * y + w * z);
+		return u * x + v * y + w * z;
 	}
 
 	/*

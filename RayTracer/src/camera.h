@@ -14,7 +14,7 @@
 class camera {
 public:
 	// a bunch of lame camera math stuff
-	const double aspect_ratio = 16.0 / 9.0;
+	const double aspect_ratio = 16.0 / 9.0;  
 	const int image_width = 600; // 600 / height = 1.77; height = 400 / 1.77; height = image_width / aspect_ratio 
 
 	double focal_length = 1;

@@ -69,9 +69,11 @@ static void mouse_callback(GLFWwindow* window, double x_in, double y_in) {
 
 int main()
 {
-	thread_pool pool(cam.max_threads);
+	thread_pool pool(6);
 
-	std::cout << std::thread::hardware_concurrency() << '\n' << pool.get_worker_total() << '\n';
+	std::cout << std::thread::hardware_concurrency() << ' ' << pool.get_worker_total() << '\n';
+
+	std::cout << "Image Width: " << cam.image_width << ", " << "Image Height: " << cam.image_height << '\n';
 
 	#ifndef _MSC_VER
 		skybox sky("/csl/users/2027jfleming/Desktop/ComputerSystemsLab/RayTracer/assets/skybox.hdr", 3);
@@ -82,6 +84,7 @@ int main()
 	cam.center = vec3(-0.0520725, -0.0627697, -0.56903);
 	cam.pitch = 2.1;
 	cam.yaw = -184.4;
+	cam.update_camera();
 
 	world scene(&cam, &sky);
 
@@ -129,6 +132,10 @@ int main()
 		std::make_unique<material>(color(0.83, 0.0, 0.83))
 	));
 
+	//scene.create_object(std::make_shared<sphere>(point3(0, -0.65, -2), 0.35, std::make_unique<material>(color(0.63, 0.0, 0.93))));
+
+	std::cout << "Surface Area: " << scene.get_objects()[5]->get_surface_area() << '\n';
+	
 	// Emissive sphere
 	scene.create_object(std::make_shared<sphere>(
 		point3(0, 0.8, -2), 0.15,
@@ -140,7 +147,7 @@ int main()
 	));
 
 	// create the window; only run when compiled on home device
-	#ifdef _MSC_VER
+	#ifndef _MSC_VER
 	if (!glfwInit()) {
 		std::cerr << "Failed to initialize GLFW\n";
 		return -1;
@@ -270,7 +277,7 @@ int main()
 	glfwTerminate();
 	#else
 
-	const int accumulation_count = 50;
+	const int accumulation_count = 10000;
 	
 	double total_time_taken = 0;
 	for (int frame_ct = 0; frame_ct < accumulation_count - 1; frame_ct++){
@@ -289,7 +296,6 @@ int main()
 	std::cout << "\nImage written to " << std::filesystem::current_path() << " in " << total_time_taken << " seconds" << '\n' 
 		<< "\t- at " << total_time_taken / accumulation_count << " seconds per frame\n\n";
 
-	std::cout << "Max Thread Count: " << cam.max_threads << '\n';
-
+	//std::cout << "Max Thread Count: " << cam.max_threads << '\n';
 	#endif
 }
