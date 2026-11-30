@@ -258,6 +258,8 @@ if (!output){
 	auto end = std::chrono::high_resolution_clock::now();
 	time_for_last_frame = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count() * 1e-9;
 
+	if (cam->get_accumulation_count() % 10 == 0) file::save_frame_buffer_progress(framebuffer);
+
 	//std::cout << "Generated framebuffer in " << std::fixed << get_time_for_last_frame() << std::setprecision(9) << '\n';
 	return &framebuffer;
 }

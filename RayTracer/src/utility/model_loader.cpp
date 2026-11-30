@@ -20,6 +20,36 @@ std::string model_loader::get_model_path() {
     #endif
 }
 
+int model_loader::parse_obj_index(const std::string& index, size_t count) {
+    if (index.empty()) return -1;
+
+    const int raw_index = std::stoi(index);
+    const int resolved_index = (raw_index > 0) ? raw_index - 1 : static_cast<int>(count) + raw_index;
+
+    if (resolved_index < 0 || resolved_index >= static_cast<int>(count)) return -1;
+    return resolved_index;
+}
+
+int model_loader::parse_face_vertex(const std::string& token, size_t vertex_count, size_t normal_count) {
+    const size_t first_slash = token.find('/');
+    const std::string vertex_part = token.substr(0, first_slash);
+
+    return parse_obj_index(vertex_part, vertex_count);
+}
+
+int model_loader::parse_face_normal(const std::string& token, size_t normal_count) {
+    const size_t first_slash = token.find('/');
+
+    if (first_slash == std::string::npos) return -1;
+
+    const size_t second_slash = token.find('/', first_slash + 1);
+
+    if (second_slash == std::string::npos) return -1;
+
+    const std::string normal_part = token.substr(second_slash + 1);
+    return parse_obj_index(normal_part, normal_count);
+}
+
 std::vector<std::shared_ptr<triangle>> model_loader::load_model(const std::string path, const vec3& offset, const double scale) {
     std::ifstream file(path);
     if (!file.is_open()) {
@@ -48,18 +78,36 @@ std::vector<std::shared_ptr<triangle>> model_loader::load_model(const std::strin
         }
         else if (line.substr(0, 2) == "f ") {
             std::istringstream s(line.substr(2));
-            face face;
-            char dummy;
 
-            for (int i = 0; i < 3; i++) {
-                s >> face.vertex_indices[i] >> dummy >> dummy >> face.normal_indices[i];
+            std::vector<int> vertex_indices;
+            std::vector<int> normal_indices;
 
-                // OBJ indices are 1-based, convert them to 0-based
-                face.vertex_indices[i]--;
-                face.normal_indices[i]--;
+            std::string token;
+
+            while (s >> token) {
+                if (token[0] == '#') break;
+
+                const int vertex_index = parse_face_vertex(token, vertices.size(), normals.size());
+
+                const int normal_index = parse_face_normal(token, normals.size());
+
+                if (vertex_index < 0) {
+                    std::cerr << "Invalid vertex index in OBJ face: " << token << '\n';
+                    std::abort();
+                }
+
+                vertex_indices.push_back(vertex_index);
+                normal_indices.push_back(normal_index);
             }
 
-            faces.push_back(face);
+            if (vertex_indices.size() < 3) continue;
+
+            for (size_t i = 1; i + 1 < vertex_indices.size(); i++) {
+                face f{};
+                f.vertex_indices = { vertex_indices[0], vertex_indices[i], vertex_indices[i + 1] };
+                f.normal_indices = { normal_indices[0], normal_indices[i], normal_indices[i + 1] };
+                faces.push_back(f);
+            }
         }
     }
     

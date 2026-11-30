@@ -67,8 +67,12 @@ static void mouse_callback(GLFWwindow* window, double x_in, double y_in) {
 }
 #endif
 
+#include "utility/io/file.h"
+
 int main()
 {
+	const std::string skyboxx = "CoriolisNight4k";
+
 	thread_pool pool(6);
 
 	std::cout << std::thread::hardware_concurrency() << ' ' << pool.get_worker_total() << '\n';
@@ -78,76 +82,177 @@ int main()
 	#ifndef _MSC_VER
 		skybox sky("/csl/users/2027jfleming/Desktop/ComputerSystemsLab/RayTracer/assets/skybox.hdr", 3);
 	#else
-		skybox sky("C:\\Users\\james\\source\\repos\\RayTracer\\RayTracer\\assets\\sky_box.hdr", 2);
+		skybox sky("C:\\Users\\james\\source\\repos\\RayTracer\\RayTracer\\assets\\" + skyboxx + ".hdr", 0.7);
 	#endif
 
-	cam.center = vec3(-0.0520725, -0.0627697, -0.56903);
-	cam.pitch = 2.1;
-	cam.yaw = -184.4;
+	cam.center = vec3(0.59864, -0.433072, -3.18404);
+	cam.pitch = 12.6;
+	cam.yaw = -374.8;
 	cam.update_camera();
 
 	world scene(&cam, &sky);
 
-	// Floor
+
+	// ============================================================
+	// ASTRONOMICAL OBSERVATORY — FINAL RENDER SCENE
+	// ============================================================
+	//
+	// Concept:
+	//   An ornate brass astronomical instrument displayed on an
+	//   open terrace at sunset. Warm and cool lighting contrast
+	//   against a coastal twilight environment.
+	//
+	// IMPORTANT:
+	//   - Replace "armillary_sphere.obj" with your downloaded model.
+	//   - The model scale and position will probably need adjustment.
+	//   - METALLIC comments indicate where to add your metallic values.
+	//   - The ceiling and back wall are intentionally omitted so
+	//     that the skybox can be seen.
+	// ============================================================
+
+
+	// ------------------------------------------------------------
+	// ENVIRONMENT / ARCHITECTURE
+	// ------------------------------------------------------------
+
+	// Floor: dark slate, allowing the metallic objects to stand out.
 	scene.create_object(std::make_shared<plane>(
-		point3(0, -1, -2), vec3(0, 1, 0), 2, 2,
-		std::make_unique<material>(color(0.73, 0.73, 0.73))
+		point3(0, -1, -2),
+		vec3(0, 1, 0),
+		2, 2,
+		std::make_unique<material>(
+			color(0.16, 0.17, 0.20)
+		)
 	));
 
-	// Ceiling
+	// Left wall: muted burgundy / warm stone.
+	// Provides warm color bleeding and frames the scene.
 	scene.create_object(std::make_shared<plane>(
-		point3(0, 1, -2), vec3(0, -1, 0), 2, 2,
-		std::make_unique<material>(color(0.73, 0.73, 0.73))
+		point3(-1, 0, -2),
+		vec3(1, 0, 0),
+		2, 2,
+		std::make_unique<material>(
+			color(0.32, 0.10, 0.075)
+		)
 	));
 
-	// Back wall
+	// Right wall: deep blue-green.
+	// Provides a cool contrast to the warm lighting.
 	scene.create_object(std::make_shared<plane>(
-		point3(0, 0, -3), vec3(0, 0, 1), 2, 2,
-		std::make_unique<material>(color(0.73, 0.73, 0.73))
+		point3(1, 0, -2),
+		vec3(-1, 0, 0),
+		2, 2,
+		std::make_unique<material>(
+			color(0.045, 0.19, 0.22)
+		)
 	));
 
-	// Left wall (red)
-	scene.create_object(std::make_shared<plane>(
-		point3(-1, 0, -2), vec3(1, 0, 0), 2, 2,
-		std::make_unique<material>(color(0.65, 0.05, 0.05))
-	));
+	// Intentionally omitted:
+	//   - Ceiling
+	//   - Back wall
+	//
+	// The environment map should be visible through the open space.
 
-	// Right wall (green)
-	scene.create_object(std::make_shared<plane>(
-		point3(1, 0, -2), vec3(-1, 0, 0), 2, 2,
-		std::make_unique<material>(color(0.12, 0.45, 0.15))
-	));
 
-	/*
-	// Center sphere
-	scene.create_object(std::make_shared<sphere>(
-		point3(0, -0.5, -2), 0.5,
-		std::make_unique<material>(color(0.73, 0.73, 0.73))
-	));
-	*/
+	// ------------------------------------------------------------
+	// CENTRAL OBJECT: ARMILLARY SPHERE / ORRERY
+	// ------------------------------------------------------------
+	//
+	// Download an ornate brass armillary sphere or orrery model.
+	// Ideally, it should include:
+	//   - Several intersecting metal rings
+	//   - A central globe
+	//   - A decorative pedestal or base
+	//
+	// The model below is positioned approximately where the pawn
+	// was previously located. Adjust scale and position as needed.
+	//
+	// METALLIC TARGET: 0.85 - 1.0
+	// ------------------------------------------------------------
 
-	// center pawn
+	// Central armillary sphere
 	scene.create_object(std::make_shared<mesh>(
-		model_loader::load_model(model_loader::get_model_path() + "pawn.obj", vec3(0, -1, -2), 0.2),
-		std::make_unique<material>(color(0.83, 0.0, 0.83))
+		model_loader::load_model(
+			model_loader::get_model_path() + "armillary_sphere.obj",
+			vec3(0, -0.13432, -2.15),
+			0.5
+		),
+		std::make_unique<material>(
+			color(0.78, 0.48, 0.16), 0.9, 1
+		)
 	));
 
-	//scene.create_object(std::make_shared<sphere>(point3(0, -0.65, -2), 0.35, std::make_unique<material>(color(0.63, 0.0, 0.93))));
 
-	std::cout << "Surface Area: " << scene.get_objects()[5]->get_surface_area() << '\n';
-	
-	// Emissive sphere
+	// ------------------------------------------------------------
+	// SECONDARY OBJECTS: REFLECTIVE CELESTIAL BODIES
+	// ------------------------------------------------------------
+
+
+	// Blue-silver sphere, positioned right of center.
+	// METALLIC TARGET: 0.90 - 1.0
 	scene.create_object(std::make_shared<sphere>(
-		point3(0, 0.8, -2), 0.15,
+		point3(0.58, -0.70, -2.40),
+		0.23,
+		std::make_unique<material>(
+			color(0.22, 0.38, 0.72), 0.95, 1
+		)
+	));
+
+	// Smaller turquoise object, closer to the centerpiece.
+	// This one should remain mostly diffuse so that the scene
+	// has a material contrast rather than being entirely metallic.
+	scene.create_object(std::make_shared<sphere>(
+		point3(0.02, -0.72, -1.75),
+		0.12,
+		std::make_unique<material>(
+			color(0.06, 0.55, 0.48)
+		)
+	));
+
+
+	// ------------------------------------------------------------
+	// EMISSIVE LIGHT SOURCES
+	// ------------------------------------------------------------
+
+	// Warm light: upper left.
+	// Creates golden highlights on the brass and copper.
+	scene.create_object(std::make_shared<sphere>(
+		point3(-0.55, 0.72, -2.05),
+		0.13,
 		std::make_unique<material>(
 			color(1, 1, 1),
-			color(12, 12, 12),
+			color(18, 8, 2),
 			1
 		)
 	));
 
+	// Cool light: upper right.
+	// Creates blue highlights and balances the warm light.
+	scene.create_object(std::make_shared<sphere>(
+		point3(0.62, 0.58, -2.55),
+		0.11,
+		std::make_unique<material>(
+			color(1, 1, 1),
+			color(2, 7, 17),
+			1
+		)
+	));
+
+	// Small glowing core near the center of the instrument.
+	// Adjust its position to sit inside the downloaded model.
+	scene.create_object(std::make_shared<sphere>(
+		point3(0.0, -0.15, -2.15),
+		0.075,
+		std::make_unique<material>(
+			color(1, 1, 1),
+			color(8, 3, 0.5),
+			1
+		)
+	));
+
+
 	// create the window; only run when compiled on home device
-	#ifndef _MSC_VER
+	#ifdef _MSC_VER
 	if (!glfwInit()) {
 		std::cerr << "Failed to initialize GLFW\n";
 		return -1;
@@ -266,8 +371,8 @@ int main()
 		
 		ImGui::PopStyleColor(2);
 
-		ImGui::Render();
-		ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+		//ImGui::Render();
+		//ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 
 		glfwSwapBuffers(window);
 	}
@@ -277,7 +382,8 @@ int main()
 	glfwTerminate();
 	#else
 
-	const int accumulation_count = 10000;
+	//const int accumulation_count = 3450;
+	const int accumulation_count = 5;
 	
 	double total_time_taken = 0;
 	for (int frame_ct = 0; frame_ct < accumulation_count - 1; frame_ct++){

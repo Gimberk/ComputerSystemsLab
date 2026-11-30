@@ -49,7 +49,7 @@ color skybox::get_texture_sky_color(const ray& r) const {
     x = std::clamp(x, 0, width - 1);
     y = std::clamp(y, 0, height - 1);
 
-    y = height - y;
+    y = (height - 1) - y; // this stupid thing. fixes the sampling crash at bottom of skybox
 
     const int index = 3 * (y * width + x);
 
