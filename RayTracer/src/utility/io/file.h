@@ -8,7 +8,7 @@ class file
 {
 public:
 #ifndef _MSC_VER
-	const inline static std::string fn_frame_buffer = ("/csl/users/2027jfleming/Desktop/ComputerSystemsLab/RayTracer/data/frame_buffer.sav";
+	const inline static std::string fn_frame_buffer = "/csl/users/2027jfleming/Desktop/ComputerSystemsLab/RayTracer/data/frame_buffer.sav";
 #else
 	const inline static std::string fn_frame_buffer = "C:\\Users\\james\\source\\repos\\RayTracer\\RayTracer\\data\\frame_buffer.sav";
 #endif

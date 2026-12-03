@@ -167,3 +167,7 @@ inline vec3 quantize(const point3& p, double epsilon = 1e-4) {
 				std::round(p.y * (1.0 / epsilon)) * epsilon, 
 				std::round(p.z * (1.0 / epsilon)) * epsilon);
 }
+
+inline double max_component(const vec3& u){
+	return std::max(u.x, std::max(u.y, u.z));	
+}

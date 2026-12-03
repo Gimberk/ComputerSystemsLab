@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <stdexcept>
 #include <vector>
 
 #include "camera.h"
@@ -16,6 +17,8 @@
 
 #include "utility/io/file.h"
 
+#include "settings/world_settings.h"
+
 class world {
 public:
 	static const color BLACK;
@@ -24,27 +27,19 @@ public:
 	static const color GREEN;
 	static const color BLUE;
 
-	color sun_color;
-	vec3 sun_direction;
+	world(camera* cam, world_settings& settings) : 
+		settings(settings), cam(cam), sky(nullptr), framebuffer(cam->image_width * cam->image_height * 3) {
+		//file::load_frame_buffer_progress(&framebuffer);
 
-	int max_ray_depth;
-
-	world(camera* cam) 
-		: sun_color(color(254.0 / 255.0, 211.0 / 255.0, 60.0 / 255.0)), sun_direction(vec3(0.707, 0.707, 0)), 
-		max_ray_depth(6), cam(cam), sky(nullptr), framebuffer(cam->image_width * cam->image_height * 3) {
-		file::load_frame_buffer_progress(&framebuffer);
+		load_settings();
 	}
 
-	world(camera* cam, skybox* sky) 
-		: sun_color(color(254.0 / 255.0, 211.0 / 255.0, 60.0 / 255.0)), sun_direction(vec3(0.707, 0.707, 0)), 
-		max_ray_depth(6), cam(cam), sky(sky), framebuffer(cam->image_width * cam->image_height * 3) {
-		file::load_frame_buffer_progress(&framebuffer);
-	}
-
-	world(camera* cam, skybox* sky, int max_ray_depth, color sun_color, vec3 sun_direction)
-		: sun_color(sun_color), sun_direction(sun_direction), max_ray_depth(max_ray_depth), cam(cam), sky(sky),
+	world(camera* cam, skybox* sky, world_settings& settings) : 
+		settings(settings), cam(cam), sky(sky),
 		framebuffer(cam->image_width* cam->image_height * 3) {
-		file::load_frame_buffer_progress(&framebuffer);
+		//file::load_frame_buffer_progress(&framebuffer);
+
+		load_settings();
 	}
 
 	void create_object(const std::shared_ptr<primitive>&);
@@ -61,6 +56,8 @@ public:
 
 private:
 	void process_pixel_subsection(int start_x, int end_x, int start_y, int end_y);
+
+	world_settings settings;
 
 	double time_for_last_frame = 0;	
 
@@ -79,4 +76,8 @@ private:
 	const double get_light_select_pdf() const { return 1.0 / emissive_objects.size(); }
 
 	const std::shared_ptr<primitive>& sample_random_light_source() const;
+
+	void load_settings() {
+		if (!settings.is_valid()) throw std::runtime_error("Invalid World Settings.");
+	}
 };

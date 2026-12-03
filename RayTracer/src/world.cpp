@@ -76,14 +76,13 @@ const hit_record world::intersect_world(const ray& r) const {
 color world::ray_color(const ray& r, const int depth, const double previous_bsdf_pdf,
 	const point3& previous_point, const bool has_previous_surface, const bool previous_was_delta) const {
 
-	if (depth >= max_ray_depth)
+	if (depth >= settings.max_ray_depth)
 		return BLACK;
 
 	hit_record record = intersect_world(r);
 
 	if (!record.object) {
 		if (sky->skybox_is_valid()) return sky->get_texture_sky_color(r);
-
 		return world::BLACK;
 	}
 
@@ -165,6 +164,11 @@ color world::ray_color(const ray& r, const int depth, const double previous_bsdf
 				}
 			}
 		}
+	}
+
+	// determine whether this ray should survive
+	if (depth >= settings.russian_roulette_depth){
+		
 	}
 
 	// compute the indirect light (BSDF)

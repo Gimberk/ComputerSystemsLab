@@ -1,3 +1,4 @@
+#include "settings/world_settings.h"
 #include <memory>
 #include <filesystem>
 #include <format>
@@ -32,8 +33,6 @@
 bool first_mouse = true;
 float last_x, last_y;
 
-camera cam;
-
 // mouse input is only necessary when compiled on home device
 #ifdef _MSC_VER
 static void framebuffer_size_callback(GLFWwindow* window, int width, int height) {
@@ -67,17 +66,11 @@ static void mouse_callback(GLFWwindow* window, double x_in, double y_in) {
 }
 #endif
 
-#include "utility/io/file.h"
-
 int main()
 {
+	// renderer initialization
+
 	const std::string skyboxx = "CoriolisNight4k";
-
-	thread_pool pool(6);
-
-	std::cout << std::thread::hardware_concurrency() << ' ' << pool.get_worker_total() << '\n';
-
-	std::cout << "Image Width: " << cam.image_width << ", " << "Image Height: " << cam.image_height << '\n';
 
 	#ifndef _MSC_VER
 		skybox sky("/csl/users/2027jfleming/Desktop/ComputerSystemsLab/RayTracer/assets/skybox.hdr", 3);
@@ -85,13 +78,18 @@ int main()
 		skybox sky("C:\\Users\\james\\source\\repos\\RayTracer\\RayTracer\\assets\\" + skyboxx + ".hdr", 0.7);
 	#endif
 
+	camera cam;
 	cam.center = vec3(0.59864, -0.433072, -3.18404);
 	cam.pitch = 12.6;
 	cam.yaw = -374.8;
 	cam.update_camera();
 
-	world scene(&cam, &sky);
+	world_settings settings;
+	settings.max_ray_depth = 16;
+	settings.russian_roulette_depth = 5;
+	world scene(&cam, &sky, settings);
 
+	thread_pool pool(6);
 
 	// ============================================================
 	// ASTRONOMICAL OBSERVATORY — FINAL RENDER SCENE
@@ -171,6 +169,7 @@ int main()
 	// ------------------------------------------------------------
 
 	// Central armillary sphere
+	/*
 	scene.create_object(std::make_shared<mesh>(
 		model_loader::load_model(
 			model_loader::get_model_path() + "armillary_sphere.obj",
@@ -181,6 +180,7 @@ int main()
 			color(0.78, 0.48, 0.16), 0.9, 1
 		)
 	));
+	*/
 
 
 	// ------------------------------------------------------------
@@ -250,6 +250,7 @@ int main()
 		)
 	));
 
+	std::cout << "Image Width: " << cam.image_width << ", " << "Image Height: " << cam.image_height << '\n';
 
 	// create the window; only run when compiled on home device
 	#ifdef _MSC_VER
