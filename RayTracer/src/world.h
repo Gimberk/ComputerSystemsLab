@@ -27,11 +27,16 @@ public:
 	static const color GREEN;
 	static const color BLUE;
 
+	std::vector<double> normals, depths;
+
+public:
+
 	world(camera* cam, world_settings& settings) : 
 		settings(settings), cam(cam), sky(nullptr), framebuffer(cam->image_width * cam->image_height * 3) {
 		//file::load_frame_buffer_progress(&framebuffer);
 
 		load_settings();
+		populate_buffers(normals, depths);
 	}
 
 	world(camera* cam, skybox* sky, world_settings& settings) : 
@@ -40,6 +45,7 @@ public:
 		//file::load_frame_buffer_progress(&framebuffer);
 
 		load_settings();
+		populate_buffers(normals, depths);
 	}
 
 	void create_object(const std::shared_ptr<primitive>&);
@@ -70,6 +76,8 @@ private:
 	skybox* sky;
 
 private:
+	void populate_buffers(std::vector<double>& normal_out, std::vector<double>& depth_out);
+
 	const bool find_any_hit(const ray& r, double max_t) const;
 
 	// the chance that this light was explicitly chosen

@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <future>
 #include <iomanip>
+#include <limits>
 #include <memory>
 
 const color world::BLACK(0, 0, 0);
@@ -76,8 +77,7 @@ const hit_record world::intersect_world(const ray& r) const {
 color world::ray_color(const ray& r, const int depth, const double previous_bsdf_pdf,
 	const point3& previous_point, const bool has_previous_surface, const bool previous_was_delta) const {
 
-	if (depth >= settings.max_ray_depth)
-		return BLACK;
+	if (depth >= settings.max_ray_depth) return BLACK;
 
 	hit_record record = intersect_world(r);
 
@@ -196,6 +196,28 @@ color world::ray_color(const ray& r, const int depth, const double previous_bsdf
 	return direct + indirect;
 }
 
+void world::populate_buffers(std::vector<double>& normal_out, std::vector<double>& depth_out){
+	for (int y = 0; y < cam->image_height; y++) {
+		for (int x = 0; x < cam->image_width; x++) {
+			const auto pixel_center = cam->pixel00_location + cam->pixel_delta_u * x + cam->pixel_delta_v * x;
+			const ray r(cam->center, pixel_center - cam->center);
+			
+			const hit_record record = intersect_world(r);
+
+			const int index = x + (cam->image_height * y);
+
+			const double depth = record.object ? record.t : std::numeric_limits<double>::infinity();
+			const vec3 normal = record.object ? record.object->get_normal(r.point(depth)) : vec3();
+
+			normal_out[3 * index] = normal.x;
+			normal_out[3 * index + 1] = normal.y;
+			normal_out[3 * index + 2] = normal.z;
+
+			depth_out[index] = depth;
+		}
+	}
+}
+
 const std::vector<unsigned char>* world::generate_image(thread_pool* pool, bool output) {
 	auto start = std::chrono::high_resolution_clock::now();
 
@@ -236,6 +258,8 @@ if (!output){
 	return nullptr;
 }
 */
+
+	std::vector<double> normals(20), depths;
 
 	const std::vector<color>& accumulation = cam->get_final_accumulation();
 	for (int y = 0; y < cam->image_height; y++) {

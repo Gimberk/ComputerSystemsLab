@@ -14,6 +14,7 @@ public:
 	double x, y, z;
 
 	vec3() : x(0), y(0), z(0) {}
+	vec3(double v) : x(v), y(v), z(v) {}
 	vec3(double x, double y, double z) : x(x), y(y), z(z) {}
 
 	const double* data() const { return &x; }
