@@ -32,7 +32,8 @@ public:
 public:
 
 	world(camera* cam, world_settings& settings) : 
-		settings(settings), cam(cam), sky(nullptr), framebuffer(cam->image_width * cam->image_height * 3) {
+		settings(settings), cam(cam), sky(nullptr), framebuffer(cam->image_width * cam->image_height * 3), 
+		normals(cam->image_width * cam->image_height * 3), depths(cam->image_width * cam->image_height) {
 		//file::load_frame_buffer_progress(&framebuffer);
 
 		load_settings();
@@ -40,8 +41,8 @@ public:
 	}
 
 	world(camera* cam, skybox* sky, world_settings& settings) : 
-		settings(settings), cam(cam), sky(sky),
-		framebuffer(cam->image_width* cam->image_height * 3) {
+		settings(settings), cam(cam), sky(sky), framebuffer(cam->image_width * cam->image_height * 3),
+		normals(cam->image_width * cam->image_height * 3), depths(cam->image_width * cam->image_height) {
 		//file::load_frame_buffer_progress(&framebuffer);
 
 		load_settings();
@@ -56,7 +57,7 @@ public:
 
 	color ray_color(const ray&, const int = 0, const double = 0.0, const point3& = {}, const bool = false, const bool = false) const;
 
-	const std::vector<unsigned char>* generate_image(thread_pool* pool, bool output = true);
+	std::vector<unsigned char>* generate_image(thread_pool* pool, bool output = true);
 
 	const double get_time_for_last_frame() const { return time_for_last_frame; }
 

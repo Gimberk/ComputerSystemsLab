@@ -218,7 +218,7 @@ void world::populate_buffers(std::vector<double>& normal_out, std::vector<double
 	}
 }
 
-const std::vector<unsigned char>* world::generate_image(thread_pool* pool, bool output) {
+std::vector<unsigned char>* world::generate_image(thread_pool* pool, bool output) {
 	auto start = std::chrono::high_resolution_clock::now();
 
 	uint64_t frame_burn = cam->get_accumulation_count() * 12345;
@@ -258,8 +258,6 @@ if (!output){
 	return nullptr;
 }
 */
-
-	std::vector<double> normals(20), depths;
 
 	const std::vector<color>& accumulation = cam->get_final_accumulation();
 	for (int y = 0; y < cam->image_height; y++) {

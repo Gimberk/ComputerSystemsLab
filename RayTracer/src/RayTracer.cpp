@@ -1,7 +1,7 @@
 #include "settings/world_settings.h"
-#include <memory>
 #include <filesystem>
 #include <format>
+#include <memory>
 
 #ifdef _MSC_VER
 #include <glad/glad.h>
@@ -19,19 +19,24 @@
 
 #include "utility/thread_pool.h"
 
-#include "hittables/primitives/sphere.h"
-#include "hittables/primitives/plane.h"
 #include "hittables/mesh.h"
+#include "hittables/primitives/plane.h"
+#include "hittables/primitives/sphere.h"
+
+#include "utility/atrous.h"
+#include "settings/atrous_settings.h"
 
 #include "utility/model_loader.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STB_IMAGE_WRITE_IMPLEMENTATION
-#include "ext/stb_image_write.h"
 #include "ext/stb_image.h"
+#include "ext/stb_image_write.h"
 
 bool first_mouse = true;
 float last_x, last_y;
+
+camera cam;
 
 // mouse input is only necessary when compiled on home device
 #ifdef _MSC_VER
@@ -78,16 +83,22 @@ int main()
 		skybox sky("C:\\Users\\james\\source\\repos\\RayTracer\\RayTracer\\assets\\" + skyboxx + ".hdr", 0.7);
 	#endif
 
-	camera cam;
 	cam.center = vec3(0.59864, -0.433072, -3.18404);
 	cam.pitch = 12.6;
 	cam.yaw = -374.8;
 	cam.update_camera();
 
+	// scene settings
+
 	world_settings settings;
 	settings.max_ray_depth = 16;
 	settings.russian_roulette_depth = 5;
 	world scene(&cam, &sky, settings);
+
+	atrous_settings atrous_settings;
+	atrous_settings.image_width = cam.image_width;
+	atrous_settings.image_height = cam.image_height;
+	
 
 	thread_pool pool(6);
 
@@ -169,7 +180,6 @@ int main()
 	// ------------------------------------------------------------
 
 	// Central armillary sphere
-	/*
 	scene.create_object(std::make_shared<mesh>(
 		model_loader::load_model(
 			model_loader::get_model_path() + "armillary_sphere.obj",
@@ -180,7 +190,6 @@ int main()
 			color(0.78, 0.48, 0.16), 0.9, 1
 		)
 	));
-	*/
 
 
 	// ------------------------------------------------------------
@@ -253,7 +262,7 @@ int main()
 	std::cout << "Image Width: " << cam.image_width << ", " << "Image Height: " << cam.image_height << '\n';
 
 	// create the window; only run when compiled on home device
-	#ifdef _MSC_VER
+	#ifndef _MSC_VER
 	if (!glfwInit()) {
 		std::cerr << "Failed to initialize GLFW\n";
 		return -1;
@@ -394,7 +403,13 @@ int main()
 		if (frame_ct % 10 == 0) std::cout << "Accumulation: " << frame_ct << '\n';
 	}
 	
-	const std::vector<unsigned char>* frame = scene.generate_image(&pool);
+	std::vector<unsigned char>* frame = scene.generate_image(&pool);
+
+	// run a 5-pass A-Trous denoiser
+	for (int pass = 0; pass < 5; pass++) {
+		const int step_size = std::pow(2, pass);
+		atrous::atrous_pass(step_size, atrous_settings, *frame, scene.normals, scene.depths);
+	}
 
 	const int channels = 3;
 	const int stride_in_bytes = cam.image_width * channels;
