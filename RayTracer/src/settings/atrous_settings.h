@@ -1,3 +1,5 @@
+#pragma once
+
 #include "settings.h"
 
 struct atrous_settings : settings {

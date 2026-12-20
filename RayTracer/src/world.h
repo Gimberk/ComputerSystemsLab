@@ -37,7 +37,6 @@ public:
 		//file::load_frame_buffer_progress(&framebuffer);
 
 		load_settings();
-		populate_buffers(normals, depths);
 	}
 
 	world(camera* cam, skybox* sky, world_settings& settings) : 
@@ -46,7 +45,6 @@ public:
 		//file::load_frame_buffer_progress(&framebuffer);
 
 		load_settings();
-		populate_buffers(normals, depths);
 	}
 
 	void create_object(const std::shared_ptr<primitive>&);
@@ -60,6 +58,8 @@ public:
 	std::vector<unsigned char>* generate_image(thread_pool* pool, bool output = true);
 
 	const double get_time_for_last_frame() const { return time_for_last_frame; }
+
+	void populate_buffers(std::vector<double>& normal_out, std::vector<double>& depth_out);
 
 private:
 	void process_pixel_subsection(int start_x, int end_x, int start_y, int end_y);
@@ -77,8 +77,6 @@ private:
 	skybox* sky;
 
 private:
-	void populate_buffers(std::vector<double>& normal_out, std::vector<double>& depth_out);
-
 	const bool find_any_hit(const ray& r, double max_t) const;
 
 	// the chance that this light was explicitly chosen

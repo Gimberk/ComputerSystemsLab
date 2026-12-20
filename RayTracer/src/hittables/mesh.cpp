@@ -6,7 +6,7 @@
 
 mesh::mesh(const std::vector<std::shared_ptr<triangle>>& tris, std::unique_ptr<material> mat) : primitive(primitive_type::mesh,
     std::move(mat)), tris(tris), acceleration(tris), bounding_box(compute_bounds()) {
-    std::cout << "Created mesh with " << tris.size() << " triangles!" << '\n';
+    std::cout << "\nCreated mesh with " << tris.size() << " triangles!" << '\n';
 
     const material* raw_mat = this->get_material();
 
@@ -27,9 +27,9 @@ mesh::mesh(const std::vector<std::shared_ptr<triangle>>& tris, std::unique_ptr<m
         cdf[k] = cum_sum / total_area;
     }
 
-    std::cout << "Done\n";
+    std::cout << "Done\n\n";
 
-    for (int i = 0; i < 10; i++) {
+    /*for (int i = 0; i < 10; i++) {
         const auto& p = tris[i]->points;
 
         std::cout << "Triangle " << i << ":\n";
@@ -45,7 +45,7 @@ mesh::mesh(const std::vector<std::shared_ptr<triangle>>& tris, std::unique_ptr<m
 
     std::cout << "Mesh bounds: "
         << bounding_box.min << " / "
-        << bounding_box.max << '\n';
+        << bounding_box.max << '\n';*/
 }
 
 const hit_record mesh::intersect(const ray& r) {

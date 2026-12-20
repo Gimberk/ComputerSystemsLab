@@ -185,6 +185,15 @@
     <ClInclude Include="src\utility\atrous.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="src\settings\atrous_settings.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="src\settings\settings.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="src\settings\world_settings.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="libs\GLFW\lib\glfw3.dll" />

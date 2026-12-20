@@ -95,9 +95,12 @@ int main()
 	settings.russian_roulette_depth = 5;
 	world scene(&cam, &sky, settings);
 
-	atrous_settings atrous_settings;
-	atrous_settings.image_width = cam.image_width;
-	atrous_settings.image_height = cam.image_height;
+	atrous_settings atrous;
+	atrous.c_phi = 0.25;
+	atrous.d_phi = 0.05;
+	atrous.n_phi = 0.05;
+	atrous.image_width = cam.image_width;
+	atrous.image_height = cam.image_height;
 	
 
 	thread_pool pool(6);
@@ -180,6 +183,7 @@ int main()
 	// ------------------------------------------------------------
 
 	// Central armillary sphere
+	/*
 	scene.create_object(std::make_shared<mesh>(
 		model_loader::load_model(
 			model_loader::get_model_path() + "armillary_sphere.obj",
@@ -190,7 +194,7 @@ int main()
 			color(0.78, 0.48, 0.16), 0.9, 1
 		)
 	));
-
+	*/
 
 	// ------------------------------------------------------------
 	// SECONDARY OBJECTS: REFLECTIVE CELESTIAL BODIES
@@ -392,9 +396,10 @@ int main()
 	glfwTerminate();
 	#else
 
-	//const int accumulation_count = 3450;
-	const int accumulation_count = 5;
+	const int accumulation_count = 50;
 	
+	scene.populate_buffers(scene.normals, scene.depths);
+
 	double total_time_taken = 0;
 	for (int frame_ct = 0; frame_ct < accumulation_count - 1; frame_ct++){
 		scene.generate_image(&pool, false);
@@ -408,7 +413,7 @@ int main()
 	// run a 5-pass A-Trous denoiser
 	for (int pass = 0; pass < 5; pass++) {
 		const int step_size = std::pow(2, pass);
-		atrous::atrous_pass(step_size, atrous_settings, *frame, scene.normals, scene.depths);
+		atrous::atrous_pass(step_size, atrous, *frame, scene.normals, scene.depths);
 	}
 
 	const int channels = 3;

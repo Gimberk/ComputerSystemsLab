@@ -166,10 +166,12 @@ color world::ray_color(const ray& r, const int depth, const double previous_bsdf
 		}
 	}
 
+	/*
 	// determine whether this ray should survive
 	if (depth >= settings.russian_roulette_depth){
 		
 	}
+	*/
 
 	// compute the indirect light (BSDF)
 	const bool sample_mirror = metallica >= 1.0 || (metallica > 0.0 && utility::random_double64() < metallica);
@@ -199,12 +201,12 @@ color world::ray_color(const ray& r, const int depth, const double previous_bsdf
 void world::populate_buffers(std::vector<double>& normal_out, std::vector<double>& depth_out){
 	for (int y = 0; y < cam->image_height; y++) {
 		for (int x = 0; x < cam->image_width; x++) {
-			const auto pixel_center = cam->pixel00_location + cam->pixel_delta_u * x + cam->pixel_delta_v * x;
+			const auto pixel_center = cam->pixel00_location + cam->pixel_delta_u * x + cam->pixel_delta_v * y;
 			const ray r(cam->center, pixel_center - cam->center);
 			
 			const hit_record record = intersect_world(r);
 
-			const int index = x + (cam->image_height * y);
+			const int index = x + (cam->image_width * y);
 
 			const double depth = record.object ? record.t : std::numeric_limits<double>::infinity();
 			const vec3 normal = record.object ? record.object->get_normal(r.point(depth)) : vec3();
