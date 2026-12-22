@@ -91,8 +91,8 @@ int main()
 	// scene settings
 
 	world_settings settings;
-	settings.max_ray_depth = 16;
-	settings.russian_roulette_depth = 5;
+	settings.max_ray_depth = 32;
+	settings.russian_roulette_depth = 3;
 	world scene(&cam, &sky, settings);
 
 	atrous_settings atrous;
@@ -183,7 +183,6 @@ int main()
 	// ------------------------------------------------------------
 
 	// Central armillary sphere
-	/*
 	scene.create_object(std::make_shared<mesh>(
 		model_loader::load_model(
 			model_loader::get_model_path() + "armillary_sphere.obj",
@@ -194,7 +193,6 @@ int main()
 			color(0.78, 0.48, 0.16), 0.9, 1
 		)
 	));
-	*/
 
 	// ------------------------------------------------------------
 	// SECONDARY OBJECTS: REFLECTIVE CELESTIAL BODIES
@@ -262,6 +260,9 @@ int main()
 			1
 		)
 	));
+
+	scene.populate_buffers(scene.normals, scene.depths);
+	std::cout << "Populated scene normal and depth buffers." << "\n\n";
 
 	std::cout << "Image Width: " << cam.image_width << ", " << "Image Height: " << cam.image_height << '\n';
 
@@ -343,10 +344,33 @@ int main()
 
 		cam.update_camera();
 
+		std::vector<unsigned char>* frame = scene.generate_image(&pool);
+
+		/*
+		if (cam.get_accumulation_count() == 50) {
+			// run a 5-pass A-Trous denoiser
+			for (int pass = 0; pass < 5; pass++) {
+				const int step_size = std::pow(2, pass);
+				atrous::atrous_pass(step_size, atrous, *frame, scene.normals, scene.depths);
+			}
+
+			for (int y = 0; y < cam.image_height; y++) {
+				for (int x = 0; x < cam.image_width; x++) {
+					const int index = x + (y * cam.image_width);
+					const color col(frame->at(index * 3), frame->at(index * 3 + 1), frame->at(index * 3 + 2));
+
+					cam.accumulation[index] = col;
+				}
+			}
+
+			std::cout << "\nRan A Trous!";
+		}
+		*/
+
 		// upload the ray tracer data to the texture
 		glBindTexture(GL_TEXTURE_2D, texture);
 		glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, cam.image_width, cam.image_height,
-			GL_RGB, GL_UNSIGNED_BYTE, scene.generate_image(&pool)->data());
+			GL_RGB, GL_UNSIGNED_BYTE, frame->data());
 
 		const double frame_time = scene.get_time_for_last_frame();
 
@@ -385,8 +409,8 @@ int main()
 		
 		ImGui::PopStyleColor(2);
 
-		//ImGui::Render();
-		//ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+		ImGui::Render();
+		ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 
 		glfwSwapBuffers(window);
 	}
@@ -396,9 +420,7 @@ int main()
 	glfwTerminate();
 	#else
 
-	const int accumulation_count = 50;
-	
-	scene.populate_buffers(scene.normals, scene.depths);
+	const int accumulation_count = 100;
 
 	double total_time_taken = 0;
 	for (int frame_ct = 0; frame_ct < accumulation_count - 1; frame_ct++){

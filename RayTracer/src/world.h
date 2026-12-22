@@ -53,7 +53,8 @@ public:
 
 	const hit_record intersect_world(const ray& r) const;
 
-	color ray_color(const ray&, const int = 0, const double = 0.0, const point3& = {}, const bool = false, const bool = false) const;
+	color ray_color(const ray&, const int = 0, const double = 0.0, const point3& = {}, 
+		const bool = false, const bool = false, const color& = {1,1,1}) const;
 
 	std::vector<unsigned char>* generate_image(thread_pool* pool, bool output = true);
 

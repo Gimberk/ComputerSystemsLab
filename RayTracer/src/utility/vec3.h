@@ -170,5 +170,5 @@ inline vec3 quantize(const point3& p, double epsilon = 1e-4) {
 }
 
 inline double max_component(const vec3& u){
-	return std::max(u.x, std::max(u.y, u.z));	
+	return std::max(u.x, std::max(u.y, u.z));
 }

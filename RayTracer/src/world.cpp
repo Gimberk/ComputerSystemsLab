@@ -75,7 +75,7 @@ const hit_record world::intersect_world(const ray& r) const {
 }
 
 color world::ray_color(const ray& r, const int depth, const double previous_bsdf_pdf,
-	const point3& previous_point, const bool has_previous_surface, const bool previous_was_delta) const {
+	const point3& previous_point, const bool has_previous_surface, const bool previous_was_delta, const color& throughput) const {
 
 	if (depth >= settings.max_ray_depth) return BLACK;
 
@@ -166,12 +166,19 @@ color world::ray_color(const ray& r, const int depth, const double previous_bsdf
 		}
 	}
 
-	/*
+	// Russian Roulette
+	const color next_throughput = throughput * albedo;
+	double rr_compensation = 1.0;
+
 	// determine whether this ray should survive
 	if (depth >= settings.russian_roulette_depth){
+		const double max_throughput = max_component(next_throughput);
+		const double survival_probability = std::clamp(max_throughput, 0.05, 0.95);
+
+		if (utility::random_double64() >= survival_probability) return direct;
 		
+		rr_compensation = 1.0 / survival_probability;
 	}
-	*/
 
 	// compute the indirect light (BSDF)
 	const bool sample_mirror = metallica >= 1.0 || (metallica > 0.0 && utility::random_double64() < metallica);
@@ -182,7 +189,7 @@ color world::ray_color(const ray& r, const int depth, const double previous_bsdf
 		if (dot(reflected, normal) <= 0.0) return direct;
 
 		const ray scattered(hit_point + normal * epsilon, reflected);
-		const color indirect = albedo * ray_color(scattered, depth + 1, 0.0, hit_point, true, true);
+		const color indirect = albedo * rr_compensation * ray_color(scattered, depth + 1, 0.0, hit_point, true, true, next_throughput);
 
 		return direct + indirect;
 	}
@@ -193,7 +200,7 @@ color world::ray_color(const ray& r, const int depth, const double previous_bsdf
 	const double pdf_bsdf = std::max(0.0, diffuse_weight * dot(normal, wi) / utility::PI);
 
 	const ray scattered(hit_point + normal * epsilon, wi);
-	const color indirect = albedo * ray_color(scattered, depth + 1, pdf_bsdf, hit_point, true, false);
+	const color indirect = albedo * rr_compensation * ray_color(scattered, depth + 1, pdf_bsdf, hit_point, true, false, next_throughput);
 
 	return direct + indirect;
 }
