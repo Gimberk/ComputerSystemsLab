@@ -273,7 +273,7 @@ if (!output){
 		for (int x = 0; x < cam->image_width; x++) {
 			const int index = y * cam->image_width + x;
 			//const int reverse_index = (cam->image_height - y - 1) * cam->image_width + x, 
-			color averaged = accumulation[index] / cam->get_accumulation_count();
+			color averaged = accumulation[index] / pixels[index].sample_count;
 
 			// tone-map the pixels so they are all in the same format a monitor expects them to be.
 			averaged = aces_filmic(averaged);
@@ -293,7 +293,7 @@ if (!output){
 	auto end = std::chrono::high_resolution_clock::now();
 	time_for_last_frame = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count() * 1e-9;
 
-	if (cam->get_accumulation_count() % 10 == 0) file::save_frame_buffer_progress(framebuffer);
+	//if (cam->get_accumulation_count() % 10 == 0) file::save_frame_buffer_progress(framebuffer);
 
 	//std::cout << "Generated framebuffer in " << std::fixed << get_time_for_last_frame() << std::setprecision(9) << '\n';
 	return &framebuffer;
@@ -302,6 +302,11 @@ if (!output){
 void world::process_pixel_subsection(int start_x, int end_x, int start_y, int end_y) {
 	for (int row = start_y; row < end_y; row++) {
 		for (int c = start_x; c < end_x; c++) {
+			pixel_statistics& stats = pixels[row * cam->image_width + c];
+
+			// adaptive sampling
+			if (stats.converged) continue;
+
 			auto pixel_center = cam->pixel00_location + cam->pixel_delta_u * c + cam->pixel_delta_v * row;
 			color average_color(0, 0, 0); // averaging the randomness of ray reflections fixes the jagged edges
 
@@ -318,6 +323,11 @@ void world::process_pixel_subsection(int start_x, int end_x, int start_y, int en
 			}
 
 			average_color /= cam->rays_per_pixel;
+			
+			// store pixel stats for adaptive sampling
+			stats.add_sample(average_color);
+			if (stats.sample_count >= settings.min_samples && stats.sample_count % settings.samples_per_convergence_check == 0) 
+				stats.converged = stats.is_converged(settings.absolute_tolerance, settings.relative_tolerance);
 
 			// add this color to the accumulation of each frame so far
 			cam->append_accumulation(c, row, average_color);

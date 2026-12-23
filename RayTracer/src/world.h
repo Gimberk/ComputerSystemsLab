@@ -9,9 +9,11 @@
 #include "hittables/primitives/Primitive.h"
 #include "hittables/skybox.h"
 
-#include "utility/hit_record.h"
 #include "utility/color.h"
+#include "utility/hit_record.h"
 #include "utility/vec3.h"
+
+#include "utility/pixel_statistics.h"
 
 #include "utility/thread_pool.h"
 
@@ -33,7 +35,8 @@ public:
 
 	world(camera* cam, world_settings& settings) : 
 		settings(settings), cam(cam), sky(nullptr), framebuffer(cam->image_width * cam->image_height * 3), 
-		normals(cam->image_width * cam->image_height * 3), depths(cam->image_width * cam->image_height) {
+		normals(cam->image_width * cam->image_height * 3), depths(cam->image_width * cam->image_height),
+		pixels(cam->image_width * cam->image_height) {
 		//file::load_frame_buffer_progress(&framebuffer);
 
 		load_settings();
@@ -41,7 +44,8 @@ public:
 
 	world(camera* cam, skybox* sky, world_settings& settings) : 
 		settings(settings), cam(cam), sky(sky), framebuffer(cam->image_width * cam->image_height * 3),
-		normals(cam->image_width * cam->image_height * 3), depths(cam->image_width * cam->image_height) {
+		normals(cam->image_width * cam->image_height * 3), depths(cam->image_width * cam->image_height),
+		pixels(cam->image_width * cam->image_height) {
 		//file::load_frame_buffer_progress(&framebuffer);
 
 		load_settings();
@@ -76,6 +80,8 @@ private:
 
 	camera* cam;
 	skybox* sky;
+
+	std::vector<pixel_statistics> pixels;
 
 private:
 	const bool find_any_hit(const ray& r, double max_t) const;

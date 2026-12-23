@@ -91,8 +91,17 @@ int main()
 	// scene settings
 
 	world_settings settings;
-	settings.max_ray_depth = 32;
+
+	// russian roulette
+	settings.max_ray_depth = 30;
 	settings.russian_roulette_depth = 3;
+
+	// adaptive sampling
+	settings.absolute_tolerance = 0.005;
+	settings.relative_tolerance = 0.05;
+	settings.min_samples = 30;
+	settings.samples_per_convergence_check = 8;
+
 	world scene(&cam, &sky, settings);
 
 	atrous_settings atrous;
@@ -102,32 +111,8 @@ int main()
 	atrous.image_width = cam.image_width;
 	atrous.image_height = cam.image_height;
 	
-
 	thread_pool pool(6);
 
-	// ============================================================
-	// ASTRONOMICAL OBSERVATORY — FINAL RENDER SCENE
-	// ============================================================
-	//
-	// Concept:
-	//   An ornate brass astronomical instrument displayed on an
-	//   open terrace at sunset. Warm and cool lighting contrast
-	//   against a coastal twilight environment.
-	//
-	// IMPORTANT:
-	//   - Replace "armillary_sphere.obj" with your downloaded model.
-	//   - The model scale and position will probably need adjustment.
-	//   - METALLIC comments indicate where to add your metallic values.
-	//   - The ceiling and back wall are intentionally omitted so
-	//     that the skybox can be seen.
-	// ============================================================
-
-
-	// ------------------------------------------------------------
-	// ENVIRONMENT / ARCHITECTURE
-	// ------------------------------------------------------------
-
-	// Floor: dark slate, allowing the metallic objects to stand out.
 	scene.create_object(std::make_shared<plane>(
 		point3(0, -1, -2),
 		vec3(0, 1, 0),
@@ -137,8 +122,6 @@ int main()
 		)
 	));
 
-	// Left wall: muted burgundy / warm stone.
-	// Provides warm color bleeding and frames the scene.
 	scene.create_object(std::make_shared<plane>(
 		point3(-1, 0, -2),
 		vec3(1, 0, 0),
@@ -148,8 +131,6 @@ int main()
 		)
 	));
 
-	// Right wall: deep blue-green.
-	// Provides a cool contrast to the warm lighting.
 	scene.create_object(std::make_shared<plane>(
 		point3(1, 0, -2),
 		vec3(-1, 0, 0),
@@ -158,29 +139,6 @@ int main()
 			color(0.045, 0.19, 0.22)
 		)
 	));
-
-	// Intentionally omitted:
-	//   - Ceiling
-	//   - Back wall
-	//
-	// The environment map should be visible through the open space.
-
-
-	// ------------------------------------------------------------
-	// CENTRAL OBJECT: ARMILLARY SPHERE / ORRERY
-	// ------------------------------------------------------------
-	//
-	// Download an ornate brass armillary sphere or orrery model.
-	// Ideally, it should include:
-	//   - Several intersecting metal rings
-	//   - A central globe
-	//   - A decorative pedestal or base
-	//
-	// The model below is positioned approximately where the pawn
-	// was previously located. Adjust scale and position as needed.
-	//
-	// METALLIC TARGET: 0.85 - 1.0
-	// ------------------------------------------------------------
 
 	// Central armillary sphere
 	scene.create_object(std::make_shared<mesh>(
@@ -194,13 +152,6 @@ int main()
 		)
 	));
 
-	// ------------------------------------------------------------
-	// SECONDARY OBJECTS: REFLECTIVE CELESTIAL BODIES
-	// ------------------------------------------------------------
-
-
-	// Blue-silver sphere, positioned right of center.
-	// METALLIC TARGET: 0.90 - 1.0
 	scene.create_object(std::make_shared<sphere>(
 		point3(0.58, -0.70, -2.40),
 		0.23,
@@ -209,9 +160,6 @@ int main()
 		)
 	));
 
-	// Smaller turquoise object, closer to the centerpiece.
-	// This one should remain mostly diffuse so that the scene
-	// has a material contrast rather than being entirely metallic.
 	scene.create_object(std::make_shared<sphere>(
 		point3(0.02, -0.72, -1.75),
 		0.12,
@@ -220,13 +168,6 @@ int main()
 		)
 	));
 
-
-	// ------------------------------------------------------------
-	// EMISSIVE LIGHT SOURCES
-	// ------------------------------------------------------------
-
-	// Warm light: upper left.
-	// Creates golden highlights on the brass and copper.
 	scene.create_object(std::make_shared<sphere>(
 		point3(-0.55, 0.72, -2.05),
 		0.13,
@@ -237,8 +178,6 @@ int main()
 		)
 	));
 
-	// Cool light: upper right.
-	// Creates blue highlights and balances the warm light.
 	scene.create_object(std::make_shared<sphere>(
 		point3(0.62, 0.58, -2.55),
 		0.11,
@@ -249,8 +188,6 @@ int main()
 		)
 	));
 
-	// Small glowing core near the center of the instrument.
-	// Adjust its position to sit inside the downloaded model.
 	scene.create_object(std::make_shared<sphere>(
 		point3(0.0, -0.15, -2.15),
 		0.075,
@@ -381,7 +318,8 @@ int main()
 		glClear(GL_COLOR_BUFFER_BIT);
 
 		// blit the pixels to the screen
-		glBlitFramebuffer(0, 0, cam.image_width, cam.image_height, 0, cam.image_height, cam.image_width, 0, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+		glBlitFramebuffer(0, 0, cam.image_width, cam.image_height, 0, cam.image_height, cam.image_width, 
+			0, GL_COLOR_BUFFER_BIT, GL_NEAREST);
 		
 		ImGui_ImplOpenGL3_NewFrame();
 		ImGui_ImplGlfw_NewFrame();
@@ -420,14 +358,20 @@ int main()
 	glfwTerminate();
 	#else
 
-	const int accumulation_count = 100;
+	const int accumulation_count = 1000;
 
 	double total_time_taken = 0;
 	for (int frame_ct = 0; frame_ct < accumulation_count - 1; frame_ct++){
+		auto start = std::chrono::high_resolution_clock::now();
+
 		scene.generate_image(&pool, false);
 		total_time_taken += scene.get_time_for_last_frame();
 
-		if (frame_ct % 10 == 0) std::cout << "Accumulation: " << frame_ct << '\n';
+		if (frame_ct % 10 == 0) {
+			auto end = std::chrono::high_resolution_clock::now();
+			std::cout << "Accumulation: " << frame_ct << " - in "
+				<< std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count() * 1e-9 << " seconds\n";
+		}
 	}
 	
 	std::vector<unsigned char>* frame = scene.generate_image(&pool);
