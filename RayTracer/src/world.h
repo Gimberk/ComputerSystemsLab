@@ -39,6 +39,7 @@ public:
 		pixels(cam->image_width * cam->image_height) {
 		//file::load_frame_buffer_progress(&framebuffer);
 
+		old_cam_pos = cam->pixel00_location;
 		load_settings();
 	}
 
@@ -48,6 +49,7 @@ public:
 		pixels(cam->image_width * cam->image_height) {
 		//file::load_frame_buffer_progress(&framebuffer);
 
+		old_cam_pos = cam->pixel00_location;
 		load_settings();
 	}
 
@@ -82,6 +84,8 @@ private:
 	skybox* sky;
 
 	std::vector<pixel_statistics> pixels;
+
+	vec3 old_cam_pos;
 
 private:
 	const bool find_any_hit(const ray& r, double max_t) const;

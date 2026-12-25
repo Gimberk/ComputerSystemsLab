@@ -41,10 +41,6 @@ const bool world::find_any_hit(const ray& r, double max_t) const {
 	for (const auto& obj : objects) {
 		if (obj->type == primitive_type::triangle) continue;
 
-		//if (obj.get() == ignore) continue;
-
-		//if (!obj->get_material()->emission_color.near_zero()) continue;
-
 		const hit_record hit = obj->intersect(r);
 		if (hit.valid && hit.t > epsilon && hit.t < max_t) return true;
 	}
@@ -228,6 +224,11 @@ void world::populate_buffers(std::vector<double>& normal_out, std::vector<double
 }
 
 std::vector<unsigned char>* world::generate_image(thread_pool* pool, bool output) {
+	if (old_cam_pos != cam->pixel00_location) {
+		pixels.assign(pixels.size(), pixel_statistics{});
+		old_cam_pos = cam->pixel00_location;
+	}
+
 	auto start = std::chrono::high_resolution_clock::now();
 
 	uint64_t frame_burn = cam->get_accumulation_count() * 12345;
@@ -259,14 +260,14 @@ std::vector<unsigned char>* world::generate_image(thread_pool* pool, bool output
 	cam->increment_accumulation_count(); // only call once the frame is finished, not every time you update a pixel, dumbass. god damn.
 	// well that's rather mean
 
-/*
-if (!output){
-	auto end = std::chrono::high_resolution_clock::now();
-	time_for_last_frame = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count() * 1e-9;
+	/*
+	if (!output){
+		auto end = std::chrono::high_resolution_clock::now();
+		time_for_last_frame = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count() * 1e-9;
 
-	return nullptr;
-}
-*/
+		return nullptr;
+	}
+	*/
 
 	const std::vector<color>& accumulation = cam->get_final_accumulation();
 	for (int y = 0; y < cam->image_height; y++) {

@@ -204,7 +204,7 @@ int main()
 	std::cout << "Image Width: " << cam.image_width << ", " << "Image Height: " << cam.image_height << '\n';
 
 	// create the window; only run when compiled on home device
-	#ifndef _MSC_VER
+	#ifdef _MSC_VER
 	if (!glfwInit()) {
 		std::cerr << "Failed to initialize GLFW\n";
 		return -1;
@@ -358,7 +358,7 @@ int main()
 	glfwTerminate();
 	#else
 
-	const int accumulation_count = 1000;
+	const int accumulation_count = 100;
 
 	double total_time_taken = 0;
 	for (int frame_ct = 0; frame_ct < accumulation_count - 1; frame_ct++){

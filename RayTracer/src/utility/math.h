@@ -34,6 +34,33 @@ namespace utility {
 		return vec3(r * std::cos(theta), r * std::sin(theta), z);
 	}
 
+	// GGX Visible Normal Distribution Function. It's fancy terms for: find me a new reflection given this roughness value.
+	// follows Heitz (2018): https://jcgt.org/published/0007/04/01/paper.pdf
+	inline vec3 sample_GGX_VNDF(const vec3& v, const float roughness) {
+		float u1 = utility::random_float32(), u2 = utility::random_float32();
+
+		const vec3 vh = unit_vector(vec3(roughness * v.x, roughness * v.y, v.z)); // hemisphere space vector
+		const vec3 vo = vec3(vh.x, vh.y, 0); // orthonormal vector
+
+		// orthonormal basis
+		const float len_sq = dot(vo, vo);
+		const vec3 t1 = len_sq > 0.0 ? vec3(-vh.y, vh.x, 0.0) / std::sqrt(len_sq) : vec3(1.0, 0.0, 0.0);
+		const vec3 t2 = cross(vh, t1);
+
+		// sample projected hemispherical area (i think that's what's going on. trust me :|)
+		const float r = std::sqrt(u1);
+		const float phi = 2.0 * PI * u2;
+		const float T1 = r * std::cos(phi);
+		float T2 = r * std::sin(phi);
+		const float s = 0.5 * (1.0 + vh.z);
+		T2 = (1.0 - s) * std::sqrt(1.0 - T1 * T1) + s * T2;
+
+		// you can guess this one... it's the random normal vector reprojected onto the hemisphere
+		const vec3 nh = T1 * t1 + T2 * t2 + std::sqrt(std::max(0.0, 1.0 - T1 * T1 - T2 * T2)) * vh;
+
+		return unit_vector(vec3(roughness * nh.x, roughness * nh.y, std::max(0.0, nh.z)));
+	}
+
 	inline vec3 random_cosine_direction(const vec3& normal) {
 		const double r1 = random_double64();
 		const double r2 = random_double64();
