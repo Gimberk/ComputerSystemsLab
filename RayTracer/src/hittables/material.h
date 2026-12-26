@@ -7,7 +7,7 @@ public:
 	color albedo;
 
 	double metallic;
-	double roughness;
+	float roughness;
 
 	vec3 emission_color;
 	double emission_intensity;
@@ -17,7 +17,7 @@ public:
 
 	material(color c, double metallic, double roughness) : 
 		albedo(c), metallic(metallic), roughness(roughness), emission_intensity(0), emission_color() {}
-	material(color c, vec3 emission_color, double emission_intensity) : 
+	material(color c, color emission_color, double emission_intensity) : 
 		albedo(c), emission_color(emission_color), emission_intensity(emission_intensity), metallic(0), roughness(0) {}
 };
 

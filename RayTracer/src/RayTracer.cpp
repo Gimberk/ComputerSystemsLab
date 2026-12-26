@@ -102,7 +102,7 @@ int main()
 	settings.min_samples = 30;
 	settings.samples_per_convergence_check = 8;
 
-	world scene(&cam, &sky, settings);
+	world scene(&cam, settings);
 
 	atrous_settings atrous;
 	atrous.c_phi = 0.25;
@@ -113,90 +113,98 @@ int main()
 	
 	thread_pool pool(6);
 
-	scene.create_object(std::make_shared<plane>(
-		point3(0, -1, -2),
-		vec3(0, 1, 0),
-		2, 2,
-		std::make_unique<material>(
-			color(0.16, 0.17, 0.20)
-		)
-	));
 
-	scene.create_object(std::make_shared<plane>(
-		point3(-1, 0, -2),
-		vec3(1, 0, 0),
-		2, 2,
-		std::make_unique<material>(
-			color(0.32, 0.10, 0.075)
-		)
-	));
 
-	scene.create_object(std::make_shared<plane>(
-		point3(1, 0, -2),
-		vec3(-1, 0, 0),
-		2, 2,
-		std::make_unique<material>(
-			color(0.045, 0.19, 0.22)
-		)
-	));
+	// test obj
+	//scene.create_object(std::make_shared<sphere>(point3(0, 0, 0), 1, std::make_unique<material>(get_null_mat())));
+	
+	// sun
+	//scene.create_object(std::make_shared<sphere>(point3(0, 2, 0), 0.4, std::make_unique<material>(get_null_mat(), color(1,1,1), 1)));
 
-	// Central armillary sphere
-	scene.create_object(std::make_shared<mesh>(
-		model_loader::load_model(
-			model_loader::get_model_path() + "armillary_sphere.obj",
-			vec3(0, -0.13432, -2.15),
-			0.5
-		),
-		std::make_unique<material>(
-			color(0.78, 0.48, 0.16), 0.9, 1
-		)
-	));
+	//scene.create_object(std::make_shared<plane>(
+	//	point3(0, -1, -2),
+	//	vec3(0, 1, 0),
+	//	2, 2,
+	//	std::make_unique<material>(
+	//		color(0.16, 0.17, 0.20)
+	//	)
+	//));
 
-	scene.create_object(std::make_shared<sphere>(
-		point3(0.58, -0.70, -2.40),
-		0.23,
-		std::make_unique<material>(
-			color(0.22, 0.38, 0.72), 0.95, 1
-		)
-	));
+	//scene.create_object(std::make_shared<plane>(
+	//	point3(-1, 0, -2),
+	//	vec3(1, 0, 0),
+	//	2, 2,
+	//	std::make_unique<material>(
+	//		color(0.32, 0.10, 0.075)
+	//	)
+	//));
 
-	scene.create_object(std::make_shared<sphere>(
-		point3(0.02, -0.72, -1.75),
-		0.12,
-		std::make_unique<material>(
-			color(0.06, 0.55, 0.48)
-		)
-	));
+	//scene.create_object(std::make_shared<plane>(
+	//	point3(1, 0, -2),
+	//	vec3(-1, 0, 0),
+	//	2, 2,
+	//	std::make_unique<material>(
+	//		color(0.045, 0.19, 0.22)
+	//	)
+	//));
 
-	scene.create_object(std::make_shared<sphere>(
-		point3(-0.55, 0.72, -2.05),
-		0.13,
-		std::make_unique<material>(
-			color(1, 1, 1),
-			color(18, 8, 2),
-			1
-		)
-	));
+	//// Central armillary sphere
+	//scene.create_object(std::make_shared<mesh>(
+	//	model_loader::load_model(
+	//		model_loader::get_model_path() + "armillary_sphere.obj",
+	//		vec3(0, -0.13432, -2.15),
+	//		0.5
+	//	),
+	//	std::make_unique<material>(
+	//		color(0.78, 0.48, 0.16), 0.9, 1
+	//	)
+	//));
 
-	scene.create_object(std::make_shared<sphere>(
-		point3(0.62, 0.58, -2.55),
-		0.11,
-		std::make_unique<material>(
-			color(1, 1, 1),
-			color(2, 7, 17),
-			1
-		)
-	));
+	//scene.create_object(std::make_shared<sphere>(
+	//	point3(0.58, -0.70, -2.40),
+	//	0.23,
+	//	std::make_unique<material>(
+	//		color(0.22, 0.38, 0.72), 0.95, 1
+	//	)
+	//));
 
-	scene.create_object(std::make_shared<sphere>(
-		point3(0.0, -0.15, -2.15),
-		0.075,
-		std::make_unique<material>(
-			color(1, 1, 1),
-			color(8, 3, 0.5),
-			1
-		)
-	));
+	//scene.create_object(std::make_shared<sphere>(
+	//	point3(0.02, -0.72, -1.75),
+	//	0.12,
+	//	std::make_unique<material>(
+	//		color(0.06, 0.55, 0.48)
+	//	)
+	//));
+
+	//scene.create_object(std::make_shared<sphere>(
+	//	point3(-0.55, 0.72, -2.05),
+	//	0.13,
+	//	std::make_unique<material>(
+	//		color(1, 1, 1),
+	//		color(18, 8, 2),
+	//		1
+	//	)
+	//));
+
+	//scene.create_object(std::make_shared<sphere>(
+	//	point3(0.62, 0.58, -2.55),
+	//	0.11,
+	//	std::make_unique<material>(
+	//		color(1, 1, 1),
+	//		color(2, 7, 17),
+	//		1
+	//	)
+	//));
+
+	//scene.create_object(std::make_shared<sphere>(
+	//	point3(0.0, -0.15, -2.15),
+	//	0.075,
+	//	std::make_unique<material>(
+	//		color(1, 1, 1),
+	//		color(8, 3, 0.5),
+	//		1
+	//	)
+	//));
 
 	scene.populate_buffers(scene.normals, scene.depths);
 	std::cout << "Populated scene normal and depth buffers." << "\n\n";

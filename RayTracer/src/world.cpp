@@ -78,7 +78,7 @@ color world::ray_color(const ray& r, const int depth, const double previous_bsdf
 	hit_record record = intersect_world(r);
 
 	if (!record.object) {
-		if (sky->skybox_is_valid()) return sky->get_texture_sky_color(r);
+		if (sky && sky->skybox_is_valid()) return sky->get_texture_sky_color(r);
 		return world::BLACK;
 	}
 
@@ -110,10 +110,10 @@ color world::ray_color(const ray& r, const int depth, const double previous_bsdf
 	color direct = world::BLACK;
 
 	if (diffuse_weight > 0.0) {
-		const std::shared_ptr<primitive>& light_source = sample_random_light_source();
-		const material* light_mat = light_source->get_material();
-
 		if (!emissive_objects.empty()) {
+			const std::shared_ptr<primitive>& light_source = sample_random_light_source();
+			const material* light_mat = light_source->get_material();
+
 			const point3 y = light_source->sample_random_point(); // sample a point on the light
 			const vec3 to_light = y - hit_point;
 
