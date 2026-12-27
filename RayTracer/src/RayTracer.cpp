@@ -213,7 +213,7 @@ int main()
 	std::cout << "Image Width: " << cam.image_width << ", " << "Image Height: " << cam.image_height << '\n';
 
 	// create the window; only run when compiled on home device
-	#ifndef _MSC_VER
+	#ifdef _MSC_VER
 	if (!glfwInit()) {
 		std::cerr << "Failed to initialize GLFW\n";
 		return -1;

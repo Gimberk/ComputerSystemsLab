@@ -154,6 +154,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="src\materials\cook_torrance.cpp" />
+    <ClCompile Include="src\materials\material.cpp" />
     <ClCompile Include="src\utility\atrous.cpp" />
     <ClCompile Include="src\utility\io\file.cpp" />
     <ClCompile Include="src\ext\imgui\imgui.cpp" />

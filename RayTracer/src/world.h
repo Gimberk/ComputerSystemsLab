@@ -90,6 +90,11 @@ private:
 private:
 	const bool find_any_hit(const ray& r, double max_t) const;
 
+	const color estimate_direct_lighting(const point3& hit_point, const vec3& normal, const material& mat) const;
+
+	const color estimate_indirect_lighting(const ray& incoming_ray, const int depth, 
+		const point3& hit_point, const vec3& normal, const material& mat, const color& throughput) const;
+
 	// the chance that this light was explicitly chosen
 	const double get_light_select_pdf() const { return 1.0 / emissive_objects.size(); }
 

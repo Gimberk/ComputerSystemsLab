@@ -73,6 +73,99 @@ const hit_record world::intersect_world(const ray& r) const {
 	else return hit_record{ closest_so_far, closest_obj };
 }
 
+const color world::estimate_direct_lighting(const point3& hit_point, const vec3& normal, const material& mat) const {
+	const double metallica = std::clamp(mat.metallic, 0.0, 1.0);
+	const double diffuse_weight = 1.0 - metallica;
+
+	if (diffuse_weight <= 0.0 || emissive_objects.empty()) return world::BLACK;
+
+	const std::shared_ptr<primitive>& light_source = sample_random_light_source();
+	const material* light_mat = light_source->get_material();
+
+	const point3 y = light_source->sample_random_point(); // sample a point on the light
+	const vec3 to_light = y - hit_point;
+
+	const double dist = to_light.length();
+	const double dist_squared = dist * dist;
+
+	if (dist <= epsilon) return world::BLACK;
+
+	const vec3 light_direction = to_light / dist;
+	const double surface_cosine = std::max(0.0, dot(normal, light_direction));
+
+	if (surface_cosine <= 0.0) return world::BLACK;
+
+	// light's cosine
+	const vec3 light_normal = light_source->get_normal(y);
+	const double light_cosine = std::max(0.0, dot(light_normal, -light_direction));
+
+	if (light_cosine <= 0.0) return world::BLACK;
+
+	// if there are any occluders, we ignore any direct light
+	const ray shadow_ray(hit_point + normal * epsilon, light_direction);
+	if (find_any_hit(shadow_ray, dist - epsilon)) return world::BLACK;
+
+	// perform the rest of NEE now that there is a direct path
+	const color Le = light_mat->emission_color * light_mat->emission_intensity;
+	const color fr = diffuse_weight * mat.albedo / utility::PI;
+
+	// PDF for the light source
+	const double pdf_area = 1.0 / light_source->get_surface_area();
+	const double pdf_select = get_light_select_pdf(); // the probability of selecting the light uniformly
+
+	// solid-angle PDF
+	const double light_pdf = pdf_select * pdf_area * dist_squared / light_cosine;
+
+	// BSDF PDF for the same direction
+	const double bsdf_pdf = diffuse_weight * surface_cosine / utility::PI;
+
+	const double weight_light = utility::power_heuristic(light_pdf, bsdf_pdf);
+
+	// and finally, voila:
+	return Le * fr * surface_cosine * weight_light / light_pdf;
+}
+
+const color world::estimate_indirect_lighting(const ray& incoming_ray, const int depth, 
+	const point3& hit_point, const vec3& normal, const material& mat, const color& throughput) const {
+	const double metallica = std::clamp(mat.metallic, 0.0, 1.0);
+	const double diffuse_weight = 1.0 - metallica;
+
+	const color albedo = mat.albedo;
+
+	// Russian Roulette
+	const color next_throughput = throughput * albedo;
+	double rr_compensation = 1.0;
+
+	// determine whether this ray should survive
+	if (depth >= settings.russian_roulette_depth) {
+		const double max_throughput = max_component(next_throughput);
+		const double survival_probability = std::clamp(max_throughput, 0.05, 0.95);
+
+		if (utility::random_double64() >= survival_probability) return world::BLACK;
+
+		rr_compensation = 1.0 / survival_probability;
+	}
+
+	// compute the indirect light (BSDF)
+	const bool sample_mirror = metallica >= 1.0 || (metallica > 0.0 && utility::random_double64() < metallica);
+	if (sample_mirror) {
+		const vec3 incident = incoming_ray.direction();
+		const vec3 reflected = incident - 2.0 * dot(incident, normal) * normal;
+
+		if (dot(reflected, normal) <= 0.0) return world::BLACK;
+
+		const ray scattered(hit_point + normal * epsilon, reflected);
+		return albedo * rr_compensation * ray_color(scattered, depth + 1, 0.0, hit_point, true, true, next_throughput);
+	}
+
+	// if not metallic reflection, diffuse sampling instead:
+	const vec3 wi = utility::random_cosine_direction(normal);
+	const double pdf_bsdf = std::max(0.0, diffuse_weight * dot(normal, wi) / utility::PI);
+
+	const ray scattered(hit_point + normal * epsilon, wi);
+	return albedo * rr_compensation * ray_color(scattered, depth + 1, pdf_bsdf, hit_point, true, false, next_throughput);
+}
+
 color world::ray_color(const ray& r, const int depth, const double previous_bsdf_pdf,
 	const point3& previous_point, const bool has_previous_surface, const bool previous_was_delta, const color& throughput) const {
 
@@ -82,16 +175,11 @@ color world::ray_color(const ray& r, const int depth, const double previous_bsdf
 
 	if (!record.object) {
 		if (sky && sky->skybox_is_valid()) return sky->get_texture_sky_color(r);
-		return color(0.02, 0.15, 0.3);
+		return world::BLACK;
 	}
 
 	const primitive* obj = record.object;
 	const material* mat = obj->get_material();
-
-	// this is the NEE / MIS implementation
-
-	const double metallica = std::clamp(mat->metallic, 0.0, 1.0);
-	const double diffuse_weight = 1.0 - metallica;
 
 	const color emission = mat->emission_color * mat->emission_intensity;
 	if (!emission.near_zero()) {
@@ -105,100 +193,11 @@ color world::ray_color(const ray& r, const int depth, const double previous_bsdf
 	}
 
 	// surface info
-
 	const point3 hit_point = r.point(record.t);
 	const vec3 normal = obj->get_normal(record, hit_point);
-	const color albedo = mat->albedo;
 
-	color direct = world::BLACK;
-
-	if (diffuse_weight > 0.0) {
-		if (!emissive_objects.empty()) {
-			const std::shared_ptr<primitive>& light_source = sample_random_light_source();
-			const material* light_mat = light_source->get_material();
-
-			const point3 y = light_source->sample_random_point(); // sample a point on the light
-			const vec3 to_light = y - hit_point;
-
-			const double dist = to_light.length();
-			const double dist_squared = dist * dist;
-
-			if (dist > epsilon) {
-				const vec3 light_direction = to_light / dist;
-				const double surface_cosine = std::max(0.0, dot(normal, light_direction)); // the surface cosine
-
-				if (surface_cosine > 0.0) {
-					// light's cosine
-					const vec3 light_normal = light_source->get_normal(y);
-					const double light_cosine = std::max(0.0, dot(light_normal, -light_direction));
-
-					if (light_cosine > 0.0) {
-						// if there are any occluders, we ignore any direct light
-						const ray shadow_ray(hit_point + normal * epsilon, light_direction);
-						//primitive* ignore = light_source.get();
-						const bool blocked = find_any_hit(shadow_ray, dist - epsilon); // bad
-
-						if (!blocked) {
-							// perform the rest of NEE now that there is a direct path
-							const color Le = light_mat->emission_color * light_mat->emission_intensity;
-
-							const color fr = diffuse_weight * albedo / utility::PI;
-
-							// PDF for the light source
-							const double pdf_area = 1.0 / light_source->get_surface_area();
-							const double pdf_select = get_light_select_pdf(); // the probability of selecting the light uniformly
-
-							// solid-angle PDF
-							const double light_pdf = pdf_select * pdf_area * dist_squared / light_cosine;
-
-							// BSDF PDF for the same direction
-							const double bsdf_pdf = diffuse_weight * surface_cosine / utility::PI;
-
-							const double weight_light = utility::power_heuristic(light_pdf, bsdf_pdf);
-
-							// and finally, voila:
-							direct = Le * fr * surface_cosine * weight_light / light_pdf;
-						}
-					}
-				}
-			}
-		}
-	}
-
-	// Russian Roulette
-	const color next_throughput = throughput * albedo;
-	double rr_compensation = 1.0;
-
-	// determine whether this ray should survive
-	if (depth >= settings.russian_roulette_depth) {
-		const double max_throughput = max_component(next_throughput);
-		const double survival_probability = std::clamp(max_throughput, 0.05, 0.95);
-
-		if (utility::random_double64() >= survival_probability) return direct;
-
-		rr_compensation = 1.0 / survival_probability;
-	}
-
-	// compute the indirect light (BSDF)
-	const bool sample_mirror = metallica >= 1.0 || (metallica > 0.0 && utility::random_double64() < metallica);
-	if (sample_mirror) {
-		const vec3 incident = r.direction();
-		const vec3 reflected = incident - 2.0 * dot(incident, normal) * normal;
-
-		if (dot(reflected, normal) <= 0.0) return direct;
-
-		const ray scattered(hit_point + normal * epsilon, reflected);
-		const color indirect = albedo * rr_compensation * ray_color(scattered, depth + 1, 0.0, hit_point, true, true, next_throughput);
-
-		return direct + indirect;
-	}
-
-	// if not metallic reflection, diffuse sampling instead:
-	const vec3 wi = utility::random_cosine_direction(normal);
-	const double pdf_bsdf = std::max(0.0, diffuse_weight * dot(normal, wi) / utility::PI);
-
-	const ray scattered(hit_point + normal * epsilon, wi);
-	const color indirect = albedo * rr_compensation * ray_color(scattered, depth + 1, pdf_bsdf, hit_point, true, false, next_throughput);
+	const color direct = estimate_direct_lighting(hit_point, normal, *mat);
+	const color indirect = estimate_indirect_lighting(r, depth, hit_point, normal, *mat, throughput);
 
 	return direct + indirect;
 }
