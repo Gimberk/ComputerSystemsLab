@@ -50,6 +50,13 @@ public:
 		return *this;
 	}
 
+	vec3& operator*=(const vec3& other) {
+		x *= other.x;
+		y *= other.y;
+		z *= other.z;
+		return *this;
+	}
+
 	static double& component(vec3& u, const int i) {
 		switch (i) {
 		case 0: return u.x;
@@ -171,4 +178,8 @@ inline vec3 quantize(const point3& p, double epsilon = 1e-4) {
 
 inline double max_component(const vec3& u){
 	return std::max(u.x, std::max(u.y, u.z));
+}
+
+inline vec3 reflect(const vec3& u, const vec3& v) {
+	return u - 2 * dot(u, v) * v;
 }

@@ -83,9 +83,12 @@ int main()
 		skybox sky("C:\\Users\\james\\source\\repos\\RayTracer\\RayTracer\\assets\\" + skyboxx + ".hdr", 0.7);
 	#endif
 
-	cam.center = vec3(0.59864, -0.433072, -3.18404);
-	cam.pitch = 12.6;
-	cam.yaw = -374.8;
+	//cam.center = vec3(0.59864, -0.433072, -3.18404);
+	//cam.pitch = 12.6;
+	//cam.yaw = -374.8;
+	cam.center = vec3(0.0651259, 0.631302, 4.19072);
+	cam.pitch = -15;
+	cam.yaw = -540.7;
 	cam.update_camera();
 
 	// scene settings
@@ -93,14 +96,14 @@ int main()
 	world_settings settings;
 
 	// russian roulette
-	settings.max_ray_depth = 30;
-	settings.russian_roulette_depth = 3;
+	settings.max_ray_depth = 50;
+	settings.russian_roulette_depth = 5;
 
 	// adaptive sampling
 	settings.absolute_tolerance = 0.005;
 	settings.relative_tolerance = 0.05;
-	settings.min_samples = 30;
-	settings.samples_per_convergence_check = 8;
+	settings.min_samples = 100;
+	settings.samples_per_convergence_check = 10;
 
 	world scene(&cam, settings);
 
@@ -113,22 +116,20 @@ int main()
 	
 	thread_pool pool(6);
 
+	// test objs
+	scene.create_object(std::make_shared<sphere>(point3(0, 0, 0), 1, std::make_unique<material>(get_null_mat())));
 
-
-	// test obj
-	//scene.create_object(std::make_shared<sphere>(point3(0, 0, 0), 1, std::make_unique<material>(get_null_mat())));
-	
 	// sun
-	//scene.create_object(std::make_shared<sphere>(point3(0, 2, 0), 0.4, std::make_unique<material>(get_null_mat(), color(1,1,1), 1)));
+	scene.create_object(std::make_shared<sphere>(point3(0, 2.5, 0), 0.4, std::make_unique<material>(get_null_mat(), color(1,1,1), 5)));
 
-	//scene.create_object(std::make_shared<plane>(
-	//	point3(0, -1, -2),
-	//	vec3(0, 1, 0),
-	//	2, 2,
-	//	std::make_unique<material>(
-	//		color(0.16, 0.17, 0.20)
-	//	)
-	//));
+	scene.create_object(std::make_shared<plane>(
+		point3(0, -1.5, -2),
+		vec3(0, 1, 0),
+		10, 10,
+		std::make_unique<material>(
+			color(1,1,1), 0.37, 1, 0
+		)
+	));
 
 	//scene.create_object(std::make_shared<plane>(
 	//	point3(-1, 0, -2),
@@ -212,7 +213,7 @@ int main()
 	std::cout << "Image Width: " << cam.image_width << ", " << "Image Height: " << cam.image_height << '\n';
 
 	// create the window; only run when compiled on home device
-	#ifdef _MSC_VER
+	#ifndef _MSC_VER
 	if (!glfwInit()) {
 		std::cerr << "Failed to initialize GLFW\n";
 		return -1;
@@ -366,7 +367,7 @@ int main()
 	glfwTerminate();
 	#else
 
-	const int accumulation_count = 100;
+	const int accumulation_count = 500;
 
 	double total_time_taken = 0;
 	for (int frame_ct = 0; frame_ct < accumulation_count - 1; frame_ct++){

@@ -3,9 +3,12 @@
 #include "hittables/primitives/Primitive.h"
 
 #include "utility/math.h"
+#include "utility/tangent_frame.h"
 
-#include <chrono>
+#include "materials/cook_torrance.h"
+
 #include <algorithm>
+#include <chrono>
 #include <future>
 #include <iomanip>
 #include <limits>
@@ -79,7 +82,7 @@ color world::ray_color(const ray& r, const int depth, const double previous_bsdf
 
 	if (!record.object) {
 		if (sky && sky->skybox_is_valid()) return sky->get_texture_sky_color(r);
-		return world::BLACK;
+		return color(0.02, 0.15, 0.3);
 	}
 
 	const primitive* obj = record.object;
@@ -167,12 +170,12 @@ color world::ray_color(const ray& r, const int depth, const double previous_bsdf
 	double rr_compensation = 1.0;
 
 	// determine whether this ray should survive
-	if (depth >= settings.russian_roulette_depth){
+	if (depth >= settings.russian_roulette_depth) {
 		const double max_throughput = max_component(next_throughput);
 		const double survival_probability = std::clamp(max_throughput, 0.05, 0.95);
 
 		if (utility::random_double64() >= survival_probability) return direct;
-		
+
 		rr_compensation = 1.0 / survival_probability;
 	}
 
@@ -191,7 +194,6 @@ color world::ray_color(const ray& r, const int depth, const double previous_bsdf
 	}
 
 	// if not metallic reflection, diffuse sampling instead:
-
 	const vec3 wi = utility::random_cosine_direction(normal);
 	const double pdf_bsdf = std::max(0.0, diffuse_weight * dot(normal, wi) / utility::PI);
 

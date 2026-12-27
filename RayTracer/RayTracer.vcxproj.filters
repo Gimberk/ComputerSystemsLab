@@ -81,6 +81,9 @@
     <ClCompile Include="src\utility\atrous.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="src\materials\cook_torrance.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\utility\vec3.h">
@@ -104,7 +107,7 @@
     <ClInclude Include="src\hittables\primitives\sphere.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="src\hittables\material.h">
+    <ClInclude Include="src\materials\material.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="src\world.h">
@@ -195,6 +198,12 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="src\utility\pixel_statistics.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="src\materials\cook_torrance.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="src\utility\tangent_frame.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

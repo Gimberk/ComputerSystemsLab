@@ -3,7 +3,7 @@
 #include "../../utility/ray.h"
 #include "../../utility/hit_record.h"
 
-#include "../material.h"
+#include "../../materials/material.h"
 
 enum class primitive_type {
 	sphere, triangle, plane, mesh
