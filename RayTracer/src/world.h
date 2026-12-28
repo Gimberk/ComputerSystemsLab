@@ -69,8 +69,6 @@ public:
 	void populate_buffers(std::vector<double>& normal_out, std::vector<double>& depth_out);
 
 private:
-	void process_pixel_subsection(int start_x, int end_x, int start_y, int end_y);
-
 	world_settings settings;
 
 	double time_for_last_frame = 0;	
@@ -88,11 +86,15 @@ private:
 	vec3 old_cam_pos;
 
 private:
+	void process_pixel_subsection(int start_x, int end_x, int start_y, int end_y);
+
+	const bool determine_russian_roulette_compensation(const color& next_throughput, double& rr_compensation) const;
+
 	const bool find_any_hit(const ray& r, double max_t) const;
 
-	const color estimate_direct_lighting(const point3& hit_point, const vec3& normal, const material& mat) const;
+	const color estimate_direct_lighting(const vec3& wo, const point3& hit_point, const vec3& normal, const material& mat) const;
 
-	const color estimate_indirect_lighting(const ray& incoming_ray, const int depth, 
+	const color estimate_indirect_lighting(const vec3& wo, const ray& incoming_ray, const int depth,
 		const point3& hit_point, const vec3& normal, const material& mat, const color& throughput) const;
 
 	// the chance that this light was explicitly chosen

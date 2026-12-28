@@ -66,7 +66,7 @@ bool material::sample_bsdf(const vec3& wo, const vec3& normal, const material& m
 	}
 
 	// deterimine the lobe selection probability
-	const double specular_probability = std::clamp(mat.metallic, 0.05, 0.95);
+	const double specular_probability = mat.get_specular_probability();
 
 	const double u1 = utility::random_double64(), u2 = utility::random_double64();
 	const double lobe_choice = utility::random_double64();

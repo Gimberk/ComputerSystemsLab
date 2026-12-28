@@ -5,23 +5,25 @@
 class material {
 public:
 	color albedo;
+	color f0;
 
 	double metallic;
-	double f0;
 	float roughness;
 
 	vec3 emission_color;
 	double emission_intensity;
 
 	material(color c) : 
-		albedo(c), metallic(0), roughness(0), f0(0), emission_intensity(0), emission_color() {}
+		albedo(c), metallic(0), roughness(0), f0(color()), emission_intensity(0), emission_color() {}
 
-	material(color c, double metallic, float roughness, double f0) :
+	material(color c, double metallic, float roughness, color f0) :
 		albedo(c), metallic(metallic), roughness(roughness), f0(f0), emission_intensity(0), emission_color() {}
 	material(color c, color emission_color, double emission_intensity) : 
-		albedo(c), emission_color(emission_color), emission_intensity(emission_intensity), metallic(0), roughness(0), f0(0) {}
+		albedo(c), emission_color(emission_color), emission_intensity(emission_intensity), metallic(0), roughness(0), f0(color()) {}
 
 public:
+	const double get_specular_probability() const { return std::clamp(metallic, 0.05, 0.95); }
+
 	static color evaluate_bsdf(const vec3& wo, const vec3& wi, const vec3& normal, const material& mat);
 	
 	static double evaluate_bsdf_pdf(const vec3& wo, const vec3& wi, const vec3& normal,
