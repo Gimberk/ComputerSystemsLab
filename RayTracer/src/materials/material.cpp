@@ -3,6 +3,8 @@
 #include "cook_torrance.h"
 #include "../utility/tangent_frame.h"
 
+#include "../utility/math.h"
+
 // assumes BTDF = 0
 // returns the total BSDF for a surface intersection
 color material::evaluate_bsdf(const vec3& wo, const vec3& wi, const vec3& normal, const material& mat) {
@@ -11,10 +13,17 @@ color material::evaluate_bsdf(const vec3& wo, const vec3& wi, const vec3& normal
 	// f = fd + fs. Done.
 
 	tangent_frame frame = create_tangent_frame(normal);
-	
+
 	// unsure whether these are already unit length; safer to assume no
 	const vec3 v_local = unit_vector(world_to_tangent(wo, frame));
 	const vec3 l_local = unit_vector(world_to_tangent(wi, frame));
+
+	if (v_local.z <= 0.0 || l_local.z <= 0.0) return color();
+
+	const color fd = (mat.albedo * (1.0 - mat.metallic)) / utility::PI;
+
+	// no need to compute the specular BRDF if this material is strictly diffuse
+	if (!mat.has_specular_lobe) return fd;
 
 	const vec3 h_local = unit_vector(v_local + l_local); // composite half-angle vector; equivalent to m vec
 
@@ -25,7 +34,6 @@ color material::evaluate_bsdf(const vec3& wo, const vec3& wi, const vec3& normal
 	const double V = cook_torrance::visibility_smith_correlated(v_local.z, l_local.z, alpha); // makes fs very simple; thx
 
 	const color fs = D * F * V;
-	const color fd = (mat.albedo * (1.0 - mat.metallic)) / utility::PI;
 
 	return fs + fd;
 }
@@ -46,6 +54,8 @@ double material::evaluate_bsdf_pdf(const vec3& wo, const vec3& wi, const vec3& n
 
 	if (vdoth <= 0.0) return 0.0;
 
+	if (!mat.has_specular_lobe) return ndotl / utility::PI;
+
 	const float alpha = std::max(mat.roughness * mat.roughness, 1e-4f);
 	const float alpha2 = alpha * alpha;
 	const double denom = (ndoth * ndoth * (alpha2 - 1.0) + 1.0);
@@ -63,6 +73,12 @@ bool material::sample_bsdf(const vec3& wo, const vec3& normal, const material& m
 	if (ndotv <= 0.0) {
 		pdf = 0.0;
 		return false;
+	}
+
+	if (!mat.has_specular_lobe) {
+		wi = utility::random_cosine_direction(normal);
+		pdf = std::max(0.0, dot(normal, wi) / utility::PI);
+		return pdf > 0.0;
 	}
 
 	// deterimine the lobe selection probability

@@ -10,16 +10,19 @@ public:
 	double metallic;
 	float roughness;
 
+	bool has_specular_lobe;
+
 	vec3 emission_color;
 	double emission_intensity;
 
 	material(color c) : 
-		albedo(c), metallic(0), roughness(0), f0(color()), emission_intensity(0), emission_color() {}
+		albedo(c), metallic(0), roughness(0.7), f0(), has_specular_lobe(false), emission_intensity(0), emission_color() {}
 
 	material(color c, double metallic, float roughness, color f0) :
-		albedo(c), metallic(metallic), roughness(roughness), f0(f0), emission_intensity(0), emission_color() {}
+		albedo(c), metallic(metallic), roughness(roughness), f0(f0), has_specular_lobe(true), emission_intensity(0), emission_color() {}
 	material(color c, color emission_color, double emission_intensity) : 
-		albedo(c), emission_color(emission_color), emission_intensity(emission_intensity), metallic(0), roughness(0), f0(color()) {}
+		albedo(c), emission_color(emission_color), emission_intensity(emission_intensity), 
+		metallic(0), roughness(0), f0(), has_specular_lobe(true) {}
 
 public:
 	const double get_specular_probability() const { return std::clamp(metallic, 0.05, 0.95); }

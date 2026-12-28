@@ -73,14 +73,9 @@ const hit_record world::intersect_world(const ray& r) const {
 }
 
 const color world::estimate_direct_lighting(const vec3& wo, const point3& hit_point, const vec3& normal, const material& mat) const {
+	// either there are no lights to sample, or
 	// a perfect mirror has a delta distribution which NEE cannot sample
-	if (mat.metallic >= 1.0 && mat.roughness <= 1e-4) return world::BLACK;
-
-	const double metallica = std::clamp(mat.metallic, 0.0, 1.0);
-
-	const double diffuse_weight = 1.0 - metallica;
-
-	if (diffuse_weight <= 0.0 || emissive_objects.empty()) return world::BLACK;
+	if (emissive_objects.empty() || (mat.metallic >= 1.0 && mat.roughness <= 1e-4)) return world::BLACK;
 
 	const std::shared_ptr<primitive>& light_source = sample_random_light_source();
 	const material* light_mat = light_source->get_material();
@@ -129,7 +124,7 @@ const color world::estimate_direct_lighting(const vec3& wo, const point3& hit_po
 	return Le * fr * surface_cosine * weight_light / light_pdf;
 }
 
-const color world::estimate_indirect_lighting(const vec3& wo, const ray& incoming_ray, const int depth, 
+const color world::estimate_indirect_lighting(const vec3& wo, const ray& incoming_ray, const int depth,
 	const point3& hit_point, const vec3& normal, const material& mat, const color& throughput) const {
 	const double metallica = std::clamp(mat.metallic, 0.0, 1.0);
 	const double diffuse_weight = 1.0 - metallica;
@@ -152,7 +147,7 @@ const color world::estimate_indirect_lighting(const vec3& wo, const ray& incomin
 		const ray scattered(hit_point + normal * epsilon, reflected);
 		return albedo * rr_compensation * ray_color(scattered, depth + 1, 0.0, hit_point, true, true, next_throughput);
 	}
-		
+
 	// targets for sample_bsdf output
 	vec3 wi;
 	double pdf;
@@ -220,7 +215,7 @@ color world::ray_color(const ray& r, const int depth, const double previous_bsdf
 	const color direct = estimate_direct_lighting(wo, hit_point, normal, *mat);
 	const color indirect = estimate_indirect_lighting(wo, r, depth, hit_point, normal, *mat, throughput);
 
-	return direct + indirect;
+	return indirect + direct;
 }
 
 void world::populate_buffers(std::vector<double>& normal_out, std::vector<double>& depth_out){

@@ -102,8 +102,8 @@ int main()
 	// adaptive sampling
 	settings.absolute_tolerance = 0.005;
 	settings.relative_tolerance = 0.05;
-	settings.min_samples = 1000;
-	settings.samples_per_convergence_check = 10;
+	settings.min_samples = 200;
+	settings.samples_per_convergence_check = 50;
 
 	world scene(&cam, &sky, settings);
 
@@ -132,6 +132,8 @@ int main()
 		)
 	));
 	*/
+
+	// walls / floor
 
 	scene.create_object(std::make_shared<plane>(
 		point3(0, -1, -2),
@@ -171,6 +173,8 @@ int main()
 			color(0.78, 0.48, 0.16), 1, 0, color(1,1,1)
 		)
 	));
+
+	// lights
 
 	scene.create_object(std::make_shared<sphere>(
 		point3(0.58, -0.70, -2.40),
@@ -379,7 +383,7 @@ int main()
 	glfwTerminate();
 	#else
 
-	const int accumulation_count = 500;
+	const int accumulation_count = 1000;
 
 	double total_time_taken = 0;
 	for (int frame_ct = 0; frame_ct < accumulation_count - 1; frame_ct++){
@@ -400,7 +404,7 @@ int main()
 	// run a 5-pass A-Trous denoiser
 	for (int pass = 0; pass < 5; pass++) {
 		const int step_size = std::pow(2, pass);
-		//atrous::atrous_pass(step_size, atrous, *frame, scene.normals, scene.depths);
+		atrous::atrous_pass(step_size, atrous, *frame, scene.normals, scene.depths);
 	}
 
 	const int channels = 3;

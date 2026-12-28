@@ -8,10 +8,12 @@ struct tangent_frame {
 };
 
 tangent_frame create_tangent_frame(const vec3& n) {
-	const vec3 up = std::abs(n.y) < 0.999 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
-	const vec3 tangent = cross(up, n);
+	const vec3 normal = unit_vector(n);
 
-	return { unit_vector(tangent), cross(n, tangent), n };
+	const vec3 up = std::abs(normal.y) < 0.999 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+	const vec3 tangent = unit_vector(cross(up, normal));
+
+	return { tangent, cross(normal, tangent), normal };
 }
 
 vec3 world_to_tangent(const vec3& u, const tangent_frame& frame) {
