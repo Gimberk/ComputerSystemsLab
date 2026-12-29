@@ -108,11 +108,13 @@ int main()
 	world scene(&cam, &sky, settings);
 
 	atrous_settings atrous;
-	atrous.c_phi = 0.25;
-	atrous.d_phi = 0.05;
-	atrous.n_phi = 0.05;
 	atrous.image_width = cam.image_width;
 	atrous.image_height = cam.image_height;
+
+	atrous.c_phi = 0.05;
+	atrous.d_phi = 0.15;
+	atrous.n_phi = 0.15;
+	atrous.pass_count = 3;
 	
 	thread_pool pool(6);
 
@@ -170,7 +172,7 @@ int main()
 			0.5
 		),
 		std::make_unique<material>(
-			color(0.78, 0.48, 0.16), 1, 0, color(1,1,1)
+			color(0.78, 0.48, 0.16), 1, 0, color(0.78, 0.48, 0.16)
 		)
 	));
 
@@ -180,7 +182,7 @@ int main()
 		point3(0.58, -0.70, -2.40),
 		0.23,
 		std::make_unique<material>(
-			color(0.22, 0.38, 0.72), 0.95, 0, color(1, 1, 1)
+			color(0.22, 0.38, 0.72), 1, 1, color(0.22, 0.38, 0.72)
 		)
 	));
 
@@ -399,18 +401,45 @@ int main()
 		}
 	}
 	
-	std::vector<unsigned char>* frame = scene.generate_image(&pool);
+	scene.generate_image(&pool); // outputs to cam's final accumulation
 
-	// run a 5-pass A-Trous denoiser
-	for (int pass = 0; pass < 5; pass++) {
+	std::vector<unsigned char> framebuffer(cam.image_width * cam.image_height * 3);
+	std::vector<color> hdr = cam.get_final_accumulation(); // makes a modifiable copy
+	const std::vector<pixel_statistics>& pixel_stats = scene.read_pixels_statistics(); // reads from an immutable copy
+	
+	// a funky to average each pixel's color in the accumulation
+	std::transform(hdr.begin(), hdr.end(), pixel_stats.begin(), hdr.begin(),
+		[](const color& v, const pixel_statistics& s) {
+			return v / s.sample_count;
+		});
+
+	// run a N-pass A-Trous denoiser
+	for (int pass = 0; pass < atrous.pass_count; pass++) {
 		const int step_size = std::pow(2, pass);
-		atrous::atrous_pass(step_size, atrous, *frame, scene.normals, scene.depths);
+		atrous::atrous_pass(step_size, atrous, hdr, scene.normals, scene.depths);
+	}
+
+	for (int index = 0; index < hdr.size(); index++) {
+		color& averaged = hdr[index];
+
+		// tone-map the pixels so they are all in the same format a S-RGB monitor expects them to be.
+		averaged = aces_filmic(averaged);
+
+		// apply gamma correction
+		const double inv_gamma = 1.0 / 2.2;
+		double corrected_x = std::clamp(std::pow(averaged.x, inv_gamma), 0.0, 1.0);
+		double corrected_y = std::clamp(std::pow(averaged.y, inv_gamma), 0.0, 1.0);
+		double corrected_z = std::clamp(std::pow(averaged.z, inv_gamma), 0.0, 1.0);
+
+		framebuffer[3 * index] = static_cast<unsigned char>(255.999 * corrected_x);
+		framebuffer[3 * index + 1] = static_cast<unsigned char>(255.999 * corrected_y);
+		framebuffer[3 * index + 2] = static_cast<unsigned char>(255.999 * corrected_z);
 	}
 
 	const int channels = 3;
 	const int stride_in_bytes = cam.image_width * channels;
 
-	stbi_write_png("out.png", cam.image_width, cam.image_height, channels, frame->data(), stride_in_bytes);
+	stbi_write_png("out.png", cam.image_width, cam.image_height, channels, framebuffer.data(), stride_in_bytes);
 	std::cout << "\nImage written to " << std::filesystem::current_path() << " in " << total_time_taken << " seconds" << '\n' 
 		<< "\t- at " << total_time_taken / accumulation_count << " seconds per frame\n\n";
 

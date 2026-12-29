@@ -10,7 +10,7 @@
 color material::evaluate_bsdf(const vec3& wo, const vec3& wi, const vec3& normal, const material& mat) {
 	// specular BRDF: fs = D * F * V
 	// diffuse BRDF: fd = C(1 - m) / PI 
-	// f = fd + fs. Done.
+	// BSDF = fd + fs + (BTDF=0). Done.
 
 	tangent_frame frame = create_tangent_frame(normal);
 

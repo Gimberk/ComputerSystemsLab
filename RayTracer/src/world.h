@@ -34,9 +34,8 @@ public:
 public:
 
 	world(camera* cam, world_settings& settings) : 
-		settings(settings), cam(cam), sky(nullptr), framebuffer(cam->image_width * cam->image_height * 3), 
-		normals(cam->image_width * cam->image_height * 3), depths(cam->image_width * cam->image_height),
-		pixels(cam->image_width * cam->image_height) {
+		settings(settings), cam(cam), sky(nullptr), normals(cam->image_width * cam->image_height * 3), 
+		depths(cam->image_width * cam->image_height), pixels(cam->image_width * cam->image_height) {
 		//file::load_frame_buffer_progress(&framebuffer);
 
 		old_cam_pos = cam->pixel00_location;
@@ -44,9 +43,8 @@ public:
 	}
 
 	world(camera* cam, skybox* sky, world_settings& settings) : 
-		settings(settings), cam(cam), sky(sky), framebuffer(cam->image_width * cam->image_height * 3),
-		normals(cam->image_width * cam->image_height * 3), depths(cam->image_width * cam->image_height),
-		pixels(cam->image_width * cam->image_height) {
+		settings(settings), cam(cam), sky(sky), normals(cam->image_width * cam->image_height * 3), 
+		depths(cam->image_width * cam->image_height), pixels(cam->image_width * cam->image_height) {
 		//file::load_frame_buffer_progress(&framebuffer);
 
 		old_cam_pos = cam->pixel00_location;
@@ -62,11 +60,13 @@ public:
 	color ray_color(const ray&, const int = 0, const double = 0.0, const point3& = {}, 
 		const bool = false, const bool = false, const color& = {1,1,1}) const;
 
-	std::vector<unsigned char>* generate_image(thread_pool* pool, bool output = true);
+	void generate_image(thread_pool* pool, bool output = true);
 
 	const double get_time_for_last_frame() const { return time_for_last_frame; }
 
 	void populate_buffers(std::vector<double>& normal_out, std::vector<double>& depth_out);
+
+	const std::vector<pixel_statistics>& read_pixels_statistics() const { return pixels; }
 
 private:
 	world_settings settings;
@@ -75,8 +75,6 @@ private:
 
 	std::vector<std::shared_ptr<primitive>> objects;
 	std::vector<std::shared_ptr<primitive>> emissive_objects;
-
-	std::vector<unsigned char> framebuffer;
 
 	camera* cam;
 	skybox* sky;

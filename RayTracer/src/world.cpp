@@ -240,13 +240,13 @@ void world::populate_buffers(std::vector<double>& normal_out, std::vector<double
 	}
 }
 
-std::vector<unsigned char>* world::generate_image(thread_pool* pool, bool output) {
+void world::generate_image(thread_pool* pool, bool output) {
+	auto start = std::chrono::high_resolution_clock::now();
+
 	if (old_cam_pos != cam->pixel00_location) {
 		pixels.assign(pixels.size(), pixel_statistics{});
 		old_cam_pos = cam->pixel00_location;
 	}
-
-	auto start = std::chrono::high_resolution_clock::now();
 
 	uint64_t frame_burn = cam->get_accumulation_count() * 12345;
 	for (uint64_t i = 0; i < (frame_burn % 100); ++i) {
@@ -275,7 +275,7 @@ std::vector<unsigned char>* world::generate_image(thread_pool* pool, bool output
 	for (auto& future : frame_futures) future.wait();
 
 	cam->increment_accumulation_count(); // only call once the frame is finished, not every time you update a pixel, dumbass. god damn.
-	// well that's rather mean
+										 // well that's rather mean
 
 	/*
 	if (!output){
@@ -286,35 +286,12 @@ std::vector<unsigned char>* world::generate_image(thread_pool* pool, bool output
 	}
 	*/
 
-	const std::vector<color>& accumulation = cam->get_final_accumulation();
-	for (int y = 0; y < cam->image_height; y++) {
-		for (int x = 0; x < cam->image_width; x++) {
-			const int index = y * cam->image_width + x;
-			//const int reverse_index = (cam->image_height - y - 1) * cam->image_width + x, 
-			color averaged = accumulation[index] / pixels[index].sample_count;
-
-			// tone-map the pixels so they are all in the same format a monitor expects them to be.
-			averaged = aces_filmic(averaged);
-
-			// apply gamma correction
-			const float inv_gamma = 1.0 / 2.2;
-			float corrected_x = std::clamp(std::pow(static_cast<float>(averaged.x), inv_gamma), 0.0f, 1.0f);
-			float corrected_y = std::clamp(std::pow(static_cast<float>(averaged.y), inv_gamma), 0.0f, 1.0f);
-			float corrected_z = std::clamp(std::pow(static_cast<float>(averaged.z), inv_gamma), 0.0f, 1.0f);
-
-			framebuffer[3 * index] = static_cast<unsigned char>(255.999 * corrected_x);
-			framebuffer[3 * index + 1] = static_cast<unsigned char>(255.999 * corrected_y);
-			framebuffer[3 * index + 2] = static_cast<unsigned char>(255.999 * corrected_z);
-		}
-	}
-
 	auto end = std::chrono::high_resolution_clock::now();
 	time_for_last_frame = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count() * 1e-9;
 
 	//if (cam->get_accumulation_count() % 10 == 0) file::save_frame_buffer_progress(framebuffer);
 
 	//std::cout << "Generated framebuffer in " << std::fixed << get_time_for_last_frame() << std::setprecision(9) << '\n';
-	return &framebuffer;
 }
 
 void world::process_pixel_subsection(int start_x, int end_x, int start_y, int end_y) {
