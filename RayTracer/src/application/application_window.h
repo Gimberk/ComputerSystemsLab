@@ -10,7 +10,6 @@ public:
 	application_window(int width, int height, const char* title);
 	~application_window();
 
-	static void framebuffer_size_callback(GLFWwindow* window, int width, int height);
 	//void mouse_callback(GLFWwindow* window, double x_in, double y_in);
 
 	bool should_close() const;
@@ -18,14 +17,19 @@ public:
 	void begin_frame();
 	void end_frame();
 
-	void update_texture(const std::vector<unsigned char>& frame);
+	void update_texture(const std::vector<unsigned char>& frame, const int width, const int height);
+
+	GLuint get_texture() const { return texture; }
 
 	GLFWwindow* get_native_window() const;
+
+	ImVec2 get_viewport_size() const { return ImVec2(viewport_width, viewport_height); }
+private:
+	static void framebuffer_size_callback(GLFWwindow* window, int width, int height);
 
 private:
 	GLFWwindow* window = nullptr;
 	GLuint texture = 0;
 
-	bool first_mouse = true;
-	float last_x = 0, last_y = 0;
+	int viewport_width = 0, viewport_height = 0;
 };

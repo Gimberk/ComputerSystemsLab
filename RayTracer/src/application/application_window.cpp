@@ -31,6 +31,7 @@ application_window::application_window(int width, int height, const char* title)
 	ImGui::CreateContext();
 	ImGuiIO& io = ImGui::GetIO(); (void)io;
 	io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+	io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
 
 	ImGui::StyleColorsDark();
 
@@ -45,7 +46,13 @@ application_window::application_window(int width, int height, const char* title)
 }
 
 application_window::~application_window() {
-	glDeleteTextures(1, &texture);
+	ImGui_ImplOpenGL3_Shutdown();
+	ImGui_ImplGlfw_Shutdown();
+	ImGui::DestroyContext();
+
+	glad_glDeleteTextures(1, &texture);
+
+	glfwDestroyWindow(window);
 	glfwTerminate();
 
 	//delete(window);
@@ -88,38 +95,37 @@ bool application_window::should_close() const {
 }
 
 void application_window::begin_frame() {
-
-}
-
-void application_window::end_frame() {
-
-}
-
-void application_window::update_texture(const std::vector<unsigned char>& frame) {
 	glfwPollEvents();
 
 	ImGui_ImplOpenGL3_NewFrame();
 	ImGui_ImplGlfw_NewFrame();
 	ImGui::NewFrame();
 
-	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-	glTextureSubImage2D(texture, 0, 0, 0, 600, 337, GL_RGB, GL_UNSIGNED_BYTE, frame.data());
+	ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport());
+}
 
-	std::cout << glGetError() << '\n';
-
-	ImGui::Begin("Viewport");
-	ImGui::Image((ImTextureID)(intptr_t)texture, ImVec2(600, 337));
-	ImGui::End();
-
+void application_window::end_frame() {
 	ImGui::Render();
+
 	int display_w, display_h;
+
 	glfwGetFramebufferSize(window, &display_w, &display_h);
+
 	glViewport(0, 0, display_w, display_h);
+
 	glClearColor(0.1f, 0.1f, 0.1f, 0.1f);
 	glClear(GL_COLOR_BUFFER_BIT);
+
 	ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 
 	glfwSwapBuffers(window);
+}
+
+void application_window::update_texture(const std::vector<unsigned char>& frame, const int width, const int height) {
+	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+	glTextureSubImage2D(texture, 0, 0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, frame.data());
+
+	viewport_width = width; viewport_height = height;
 }
 
 GLFWwindow* application_window::get_native_window() const {

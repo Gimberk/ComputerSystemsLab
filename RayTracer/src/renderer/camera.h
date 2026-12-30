@@ -4,8 +4,11 @@
 #include <atomic>
 #include <thread>
 #include <vector>
+
 #include "utility/vec3.h"
 #include "utility/color.h"
+
+#include "utility/pixel_statistics.h"
 
 class camera {
 public:
@@ -38,7 +41,8 @@ public:
 	vec3 viewport_uppper_left = center - vec3(0, 0, focal_length) - viewport_u / 2 - viewport_v / 2;
 	vec3 pixel00_location = viewport_uppper_left + 0.5 * (pixel_delta_u + pixel_delta_v);
 
-	camera() : center(vec3(0, 0, 0.5)), accumulation(image_width * image_height), accumulation_count(0) {}
+	camera() : center(vec3(0, 0, 0.5)), accumulation(image_width * image_height), accumulation_count(0),
+		pixels(image_width * image_height) {}
 
 	const vec3 forward_vector() const;
 
@@ -57,6 +61,8 @@ public:
 	void update_camera();
 
 	std::vector<color> accumulation;
+
+	std::vector<pixel_statistics> pixels;
 private:
 	std::atomic<int> accumulation_count;
 };

@@ -3,6 +3,7 @@
 #include <memory>
 
 #include "application/application_window.h"
+#include "application/interface.h"
 
 #include "renderer/world.h"
 
@@ -39,7 +40,7 @@ static void apply_post_processing(const atrous_settings& settings, std::vector<c
 	// run an N-pass A-Trous denoiser
 	for (int pass = 0; pass < settings.pass_count; pass++) {
 		const int step_size = std::pow(2, pass);
-		atrous::atrous_pass(step_size, settings, hdr, normals, depths);
+		//atrous::atrous_pass(step_size, settings, hdr, normals, depths);
 	}
 
 	for (int index = 0; index < hdr.size(); index++) {
@@ -105,7 +106,7 @@ int main()
 	atrous.n_phi = 0.15;
 	atrous.pass_count = 3;
 	
-	thread_pool pool(6);
+	thread_pool pool(std::thread::hardware_concurrency() - 2);
 
 	/*
 	// test objs
@@ -215,20 +216,63 @@ int main()
 
 
 	scene.populate_buffers(scene.normals, scene.depths);
-	std::cout << "Populated scene normal and depth buffers." << "\n\n";
 
+	std::cout << "Populated scene normal and depth buffers." << "\n\n";
 	std::cout << "Image Width: " << cam.image_width << ", " << "Image Height: " << cam.image_height << '\n';
 
+	std::vector<unsigned char> shared_frame(cam.image_width* cam.image_height * 3);
+	std::mutex frame_mutex;
+	std::atomic<bool> new_frame_ready{ false };
+	std::atomic<bool> keep_rendering{ true };
+
+	// progressive scene state controls
+	std::atomic<bool> reset_accumulation{ false };
+	std::atomic<int> sample_count{ 0 };
+
+	std::thread coordinator_thread([&]() {
+		std::vector<unsigned char> local_frame(cam.image_width* cam.image_height * 3);
+
+		while (keep_rendering) {
+			if (reset_accumulation.exchange(false)) {
+				cam.clear_accumulation();
+				sample_count = 0;
+			}
+
+			scene.generate_image(&pool, false);
+
+			if (reset_accumulation.load()) continue;
+
+			sample_count++;
+
+			std::vector<color> hdr = cam.get_final_accumulation(); // makes a modifiable copy
+			const std::vector<pixel_statistics>& pixel_stats = cam.pixels;
+			apply_post_processing(atrous, hdr, pixel_stats, local_frame, scene.normals, scene.depths);
+
+			{
+				std::lock_guard<std::mutex> lock(frame_mutex);
+				shared_frame.swap(local_frame);
+				new_frame_ready = true;
+			}
+		}
+	});
+
 	application_window window(1920, 1080, "Isn't this where... we came in?");
+
 	while (!window.should_close()) {
-		std::vector<unsigned char> frame(cam.image_width * cam.image_height * 3);
-		std::vector<color> hdr = cam.get_final_accumulation(); // makes a modifiable copy
-		const std::vector<pixel_statistics>& pixel_stats = scene.read_pixels_statistics(); // reads from an immutable copy
+		window.begin_frame();
 
-		apply_post_processing(atrous, hdr, pixel_stats, frame, scene.normals, scene.depths);
+		if (new_frame_ready.exchange(false)) {
+			std::lock_guard<std::mutex> lock(frame_mutex);
+			window.update_texture(shared_frame, cam.image_width, cam.image_height);
+		}
 
-		window.update_texture(frame);
+		interface::render(window);
+
+		window.end_frame();
 	}
+
+	keep_rendering = false;
+	if (coordinator_thread.joinable()) coordinator_thread.join();
 
 	// create the window; only run when compiled on home device
 	#ifndef _MSC_VER

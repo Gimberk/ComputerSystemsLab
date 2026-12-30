@@ -35,19 +35,17 @@ public:
 
 	world(camera* cam, render_settings& settings) :
 		settings(settings), cam(cam), sky(nullptr), normals(cam->image_width * cam->image_height * 3), 
-		depths(cam->image_width * cam->image_height), pixels(cam->image_width * cam->image_height) {
+		depths(cam->image_width * cam->image_height)  {
 		//file::load_frame_buffer_progress(&framebuffer);
 
-		old_cam_pos = cam->pixel00_location;
 		load_settings();
 	}
 
 	world(camera* cam, skybox* sky, render_settings& settings) :
 		settings(settings), cam(cam), sky(sky), normals(cam->image_width * cam->image_height * 3), 
-		depths(cam->image_width * cam->image_height), pixels(cam->image_width * cam->image_height) {
+		depths(cam->image_width * cam->image_height) {
 		//file::load_frame_buffer_progress(&framebuffer);
 
-		old_cam_pos = cam->pixel00_location;
 		load_settings();
 	}
 
@@ -66,8 +64,6 @@ public:
 
 	void populate_buffers(std::vector<double>& normal_out, std::vector<double>& depth_out);
 
-	const std::vector<pixel_statistics>& read_pixels_statistics() const { return pixels; }
-
 private:
 	render_settings settings;
 
@@ -78,10 +74,6 @@ private:
 
 	camera* cam;
 	skybox* sky;
-
-	std::vector<pixel_statistics> pixels;
-
-	vec3 old_cam_pos;
 
 private:
 	void process_pixel_subsection(int start_x, int end_x, int start_y, int end_y);

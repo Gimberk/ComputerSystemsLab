@@ -12,7 +12,8 @@ class thread_pool {
 public:
 	thread_pool(size_t threads);
 
-	// I 100% see why people call out C++ for being overly verbose. What the heck am I looking at? All that just so this function could be generic? Really??
+	// I 100% see why people call out C++ for being overly verbose. What the heck am I looking at? 
+	// All that just so this function could be generic? Really??
 	template<class F, class... Args>
 	auto enqueue(F&& f, Args&&... args) -> std::future<typename std::invoke_result<F, Args...>::type> {
 		using return_type = typename std::invoke_result<F, Args...>::type;

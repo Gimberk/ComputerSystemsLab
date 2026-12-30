@@ -243,11 +243,6 @@ void world::populate_buffers(std::vector<double>& normal_out, std::vector<double
 void world::generate_image(thread_pool* pool, bool output) {
 	auto start = std::chrono::high_resolution_clock::now();
 
-	if (old_cam_pos != cam->pixel00_location) {
-		pixels.assign(pixels.size(), pixel_statistics{});
-		old_cam_pos = cam->pixel00_location;
-	}
-
 	uint64_t frame_burn = cam->get_accumulation_count() * 12345;
 	for (uint64_t i = 0; i < (frame_burn % 100); ++i) {
 		utility::random_double64();
@@ -297,7 +292,7 @@ void world::generate_image(thread_pool* pool, bool output) {
 void world::process_pixel_subsection(int start_x, int end_x, int start_y, int end_y) {
 	for (int row = start_y; row < end_y; row++) {
 		for (int c = start_x; c < end_x; c++) {
-			pixel_statistics& stats = pixels[row * cam->image_width + c];
+			pixel_statistics& stats = cam->pixels[row * cam->image_width + c];
 
 			// adaptive sampling
 			if (stats.converged) continue;

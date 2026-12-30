@@ -1,4 +1,4 @@
-// dear imgui, v1.93.1
+// dear imgui, v1.93.2 WIP
 // (drawing and font code)
 
 /*
@@ -231,6 +231,8 @@ void ImGui::StyleColorsDark(ImGuiStyle* dst)
     colors[ImGuiCol_TabDimmed]              = ImLerp(colors[ImGuiCol_Tab],          colors[ImGuiCol_TitleBg], 0.80f);
     colors[ImGuiCol_TabDimmedSelected]      = ImLerp(colors[ImGuiCol_TabSelected],  colors[ImGuiCol_TitleBg], 0.40f);
     colors[ImGuiCol_TabDimmedSelectedOverline] = ImVec4(0.50f, 0.50f, 0.50f, 0.00f);
+    colors[ImGuiCol_DockingPreview]         = colors[ImGuiCol_HeaderActive] * ImVec4(1.0f, 1.0f, 1.0f, 0.7f);
+    colors[ImGuiCol_DockingEmptyBg]         = ImVec4(0.10f, 0.10f, 0.10f, 1.00f);
     colors[ImGuiCol_PlotLines]              = ImVec4(0.61f, 0.61f, 0.61f, 1.00f);
     colors[ImGuiCol_PlotLinesHovered]       = ImVec4(1.00f, 0.43f, 0.35f, 1.00f);
     colors[ImGuiCol_PlotHistogram]          = ImVec4(0.90f, 0.70f, 0.00f, 1.00f);
@@ -299,6 +301,8 @@ void ImGui::StyleColorsClassic(ImGuiStyle* dst)
     colors[ImGuiCol_TabDimmed]              = ImLerp(colors[ImGuiCol_Tab],          colors[ImGuiCol_TitleBg], 0.80f);
     colors[ImGuiCol_TabDimmedSelected]      = ImLerp(colors[ImGuiCol_TabSelected],  colors[ImGuiCol_TitleBg], 0.40f);
     colors[ImGuiCol_TabDimmedSelectedOverline] = ImVec4(0.53f, 0.53f, 0.87f, 0.00f);
+    colors[ImGuiCol_DockingPreview]         = colors[ImGuiCol_Header] * ImVec4(1.0f, 1.0f, 1.0f, 0.7f);
+    colors[ImGuiCol_DockingEmptyBg]         = ImVec4(0.20f, 0.20f, 0.20f, 1.00f);
     colors[ImGuiCol_PlotLines]              = ImVec4(1.00f, 1.00f, 1.00f, 1.00f);
     colors[ImGuiCol_PlotLinesHovered]       = ImVec4(0.90f, 0.70f, 0.00f, 1.00f);
     colors[ImGuiCol_PlotHistogram]          = ImVec4(0.90f, 0.70f, 0.00f, 1.00f);
@@ -368,6 +372,8 @@ void ImGui::StyleColorsLight(ImGuiStyle* dst)
     colors[ImGuiCol_TabDimmed]              = ImLerp(colors[ImGuiCol_Tab],          colors[ImGuiCol_TitleBg], 0.80f);
     colors[ImGuiCol_TabDimmedSelected]      = ImLerp(colors[ImGuiCol_TabSelected],  colors[ImGuiCol_TitleBg], 0.40f);
     colors[ImGuiCol_TabDimmedSelectedOverline] = ImVec4(0.26f, 0.59f, 1.00f, 0.00f);
+    colors[ImGuiCol_DockingPreview]         = colors[ImGuiCol_Header] * ImVec4(1.0f, 1.0f, 1.0f, 0.7f);
+    colors[ImGuiCol_DockingEmptyBg]         = ImVec4(0.68f, 0.69f, 0.73f, 1.00f);
     colors[ImGuiCol_PlotLines]              = ImVec4(0.39f, 0.39f, 0.39f, 1.00f);
     colors[ImGuiCol_PlotLinesHovered]       = ImVec4(1.00f, 0.43f, 0.35f, 1.00f);
     colors[ImGuiCol_PlotHistogram]          = ImVec4(0.90f, 0.70f, 0.00f, 1.00f);
@@ -862,8 +868,8 @@ float ImDrawList::_CalculateCenterBiasedOffset(float thickness)
     // return IM_TRUNC(thickness * 0.5f / _FringeScale) * _FringeScale;
 
     // Calculate outside offset for stroke position ImDrawFlags_StrokeCenterBiased
-    // so that one side the of the line is always at pixel boundary.
-    // On integer thickness both sides of the line are on pixel boundary.
+    // so that one side of the line is always at a pixel boundary.
+    // For integer thicknesses, both sides of the line are on pixel boundaries.
     const float screen_thickness = thickness * _InvFringeScale;
     const int s_thickness = (int)screen_thickness;
     return ((float)(s_thickness / 2) + (s_thickness & 1) * (screen_thickness - s_thickness)) * _FringeScale;
@@ -882,15 +888,15 @@ IM_MSVC_RUNTIME_CHECKS_RESTORE
 #define IM_FIXNORMAL2F(VX,VY)               { float d2 = VX*VX + VY*VY; if (d2 > 0.000001f) { float inv_len2 = 1.0f / d2; if (inv_len2 > IM_FIXNORMAL2F_MAX_INVLEN2) inv_len2 = IM_FIXNORMAL2F_MAX_INVLEN2; VX *= inv_len2; VY *= inv_len2; } } (void)0
 
 // - The miter limit describes how much the miter cross section can be scaled before we turn it into a bevel instead.
-//   The minimum value of miter limit is 1.0, which translates to 180 (all corners are bevels), the higher the number,
+//   The minimum value of miter limit is 1.0, which translates to 180 (all corners are bevels); the higher the number,
 //   the closer to zero the angle is (never bevel a corner). The miter limit angle can be calculated as:
 //      miter_limit_angle = 2 * acos(1 / miter_limit)
-// - We can use the miter limit angle to figure maximum number of beveled corners in a convex polygon,
-//   to prevent having allocate much extra memory (for a reasonable miter limit).
+// - We can use the miter limit angle to figure out the maximum number of beveled corners in a convex polygon,
+//   to prevent having to allocate much extra memory (for a reasonable miter limit).
 //      (n - 2) * 360 > k * miter_limit_angle + (n - k) * 360
 //   Where, n = number of corners in a polygon, k = beveled corners. Solved for k, simplifies to:
 //      k < 360 / (180 - miter_limit_angle)
-//   To find value strictly less than:
+//   To find a value strictly less than this:
 //      max_bevels = k = floor(360/(180-miter_limit_angle))
 #define IM_POLYLINE_MITER_ANGLE_LIMIT       (-0.9999619f)   // Safeguard for miter corner calculation to avoid div by zero. cos(179.5)
 #define IM_POLYLINE_MITER_LIMIT             (4.0f)          // (~29 deg corner)
@@ -968,7 +974,7 @@ void ImDrawList::_AddPolyline(const ImVec2* points, const int points_count, ImU3
     }
 
     // If this assert triggers on legacy code:
-    // - 1.92.8 (2025/05): swapped two last parameters order: flags, thickness --> thickness, flags. This should normally be caught by compile-time type-checking.
+    // - 1.92.8 (2025/05): swapped the order of the last two parameters: flags, thickness --> thickness, flags. This should normally be caught by compile-time type-checking.
     // - 1.92.8 (2025/05): changed value of ImDrawList_Closed which was previously guaranteed to be == 1. Hardcoded use of 1 or true should be replaced.
     // Read more details near AddRect() + see "API BREAKING CHANGES" section for 1.82, 1.90 and 1.92.8.
     flags |= Flags;
@@ -1679,7 +1685,7 @@ void ImDrawList::PathArcTo(const ImVec2& center, float radius, float a_min, floa
 
         // We are going to use precomputed values for mid samples.
         // Determine first and last sample in lookup table that belong to the arc.
-        // In first step we use the coarser segment count, and after rounding, convert back to the precomputed array index.
+        // In the first step we use the coarser segment count, and after rounding, convert back to the precomputed array index.
         const float a_min_sample_f = arc_seg_count * a_min / (IM_PI * 2.0f);
         const float a_max_sample_f = arc_seg_count * a_max / (IM_PI * 2.0f);
 
@@ -2299,7 +2305,13 @@ void ImDrawList::_AddRectTinyRounding(const ImVec2& p_min, const ImVec2& p_max, 
             IM_APPEND_VTX(outer_x, outer_y, outer_uv, col);
         }
 
+#if defined(_MSC_VER) && _MSC_VER >= 1944 /*&& _MSC_VER < 1952*/ && defined(_M_X64) && !defined(_M_ARM64EC) && !defined(__clang__)
+        // Workaround for MSVC x64 /O2 bug (#9651 + https://developercommunity.visualstudio.com/t/11187827)
+        // Introduced in MSVC 19.44 (VS 2022 17.14). Not fixed as of MSVC 19.52 (VS 2026 18.13)
+        const int stem_idx = arc_idx + (is_rounded ? arc_point_count : 1);
+#else
         const int stem_idx = (int)_VtxCurrentIdx;
+#endif
         IM_APPEND_VTX(stem_x, stem_y, stem_uv, col);
         const int inner_idx = (int)_VtxCurrentIdx;
         IM_APPEND_VTX(inner_x, inner_y, inner_uv, col);
@@ -2336,7 +2348,7 @@ void ImDrawList::_AddRectTinyRounding(const ImVec2& p_min, const ImVec2& p_max, 
 void ImDrawList::AddRect(const ImVec2& p_min, const ImVec2& p_max, ImU32 col, float rounding, float thickness, ImDrawFlags flags)
 {
     // If this assert triggers on legacy code:
-    // - 1.92.8 (2025/05): swapped two last parameters order: flags, thickness --> thickness, flags. This should normally be caught by compile-time type-checking.
+    // - 1.92.8 (2025/05): swapped the order of the last two parameters: flags, thickness --> thickness, flags. This should normally be caught by compile-time type-checking.
     // - 1.92.8 (2025/05): changed value of ImDrawList_Closed which was previously guaranteed to be == 1. Hardcoded use of 1 or true should be replaced.
     // - 1.82.0 (2021/03): changed ImDrawCornerFlags to ImDrawFlags_RoundXXX values.
     //   If you used hard-coded 1 to 15 or ~0 in flags to configure corner rounding use the new flags!
@@ -3258,7 +3270,7 @@ void ImTriangulator::ReclassifyNode(ImTriangulatorNode* n1)
 
 // Use ear-clipping algorithm to triangulate a simple polygon (no self-interaction, no holes).
 // (Reminder: we don't perform any coarse clipping/culling in ImDrawList layer!
-// It is up to caller to ensure not making costly calls that will be outside of visible area.
+// It is up to the caller to avoid making costly calls that will be outside the visible area.
 // As concave fill is noticeably more expensive than other primitives, be mindful of this...
 // Caller can build AABB of points, and avoid filling if 'draw_list->_CmdHeader.ClipRect.Overlays(points_bb) == false')
 void ImDrawList::AddConcavePolyFilled(const ImVec2* points, const int points_count, ImU32 col)
@@ -3536,12 +3548,12 @@ void ImGui::AddDrawListToDrawDataEx(ImDrawData* draw_data, ImVector<ImDrawList*>
     // - If you want large meshes with more than 64K vertices, you can either:
     //   (A) Handle the ImDrawCmd::VtxOffset value in your renderer backend, and set 'io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset'.
     //       Most example backends already support this from 1.71. Pre-1.71 backends won't.
-    //       Some graphics API such as GL ES 1/2 don't have a way to offset the starting vertex so it is not supported for them.
+    //       Some graphics APIs such as GL ES 1/2 don't have a way to offset the starting vertex so it is not supported for them.
     //   (B) Or handle 32-bit indices in your renderer backend, and uncomment '#define ImDrawIdx unsigned int' line in imconfig.h.
-    //       Most example backends already support this. For example, the OpenGL example code detect index size at compile-time:
+    //       Most example backends already support this. For example, the OpenGL example code detects index size at compile-time:
     //         glDrawElements(GL_TRIANGLES, (GLsizei)pcmd->ElemCount, sizeof(ImDrawIdx) == 2 ? GL_UNSIGNED_SHORT : GL_UNSIGNED_INT, idx_buffer_offset);
     //       Your own engine or render API may use different parameters or function calls to specify index sizes.
-    //       2 and 4 bytes indices are generally supported by most graphics API.
+    //       2- and 4-byte indices are generally supported by most graphics APIs.
     // - If for some reason neither of those solutions works for you, a workaround is to call BeginChild()/EndChild() before reaching
     //   the 64K limit to split your draw commands in multiple draw lists.
     if (sizeof(ImDrawIdx) == 2)
@@ -3980,7 +3992,7 @@ void ImFontAtlas::SetFontLoader(const ImFontLoader* font_loader)
 static void ImFontAtlasBuildUpdateRendererHasTexturesFromContext(ImFontAtlas* atlas)
 {
     // [LEGACY] Copy back the ImGuiBackendFlags_RendererHasTextures flag from ImGui context.
-    // - This is the 1% exceptional case where that dependency if useful, to bypass an issue where otherwise at the
+    // - This is the 1% exceptional case where that dependency is useful, to bypass an issue where otherwise at the
     //   time of an early call to Build(), it would be impossible for us to tell if the backend supports texture update.
     // - Without this hack, we would have quite a pitfall as many legacy codebases have an early call to Build().
     //   Whereas conversely, the portion of people using ImDrawList without ImGui is expected to be pathologically rare.
@@ -3995,7 +4007,7 @@ static void ImFontAtlasBuildUpdateRendererHasTexturesFromContext(ImFontAtlas* at
 // Called by NewFrame() for atlases owned by a context.
 // If you manually manage font atlases, you'll need to call this yourself.
 // - 'frame_count' needs to be provided because we can gc/prioritize baked fonts based on their age.
-// - 'frame_count' may not match those of all imgui contexts using this atlas, as contexts may be updated as different frequencies. But generally you can use ImGui::GetFrameCount() on one of your context.
+// - 'frame_count' may not match those of all imgui contexts using this atlas, as contexts may be updated at different frequencies. But generally you can use ImGui::GetFrameCount() on one of your contexts.
 void ImFontAtlasUpdateNewFrame(ImFontAtlas* atlas, int frame_count, bool renderer_has_textures)
 {
     IM_ASSERT(atlas->Builder == NULL || atlas->Builder->FrameCount < frame_count); // Protection against being called twice.
@@ -4003,7 +4015,7 @@ void ImFontAtlasUpdateNewFrame(ImFontAtlas* atlas, int frame_count, bool rendere
 
     // Update texture status and discard old textures.
     // (we do this first thing to handle an edge case: if user mistakenly calls ClearFonts()+SetStatus(OK) during
-    //  rendering, it would ImFontAtlasBuildMain() rebuilding before tex->Updates[] gets a chance to be cleared)
+    //  rendering, it would cause ImFontAtlasBuildMain() to rebuild before tex->Updates[] gets a chance to be cleared)
     // (if somehow we need to move this back lower in the function, we could manually call the code to clear Updates[]).
     for (int tex_n = 0; tex_n < atlas->TexList.Size; tex_n++)
     {
@@ -4392,6 +4404,7 @@ const char* ImGui_GetDefaultCompressedFontDataProggyForever(int* out_size);
 #endif
 
 // This duplicates some of the logic in UpdateFontsNewFrame() which is a bit chicken-and-eggy/tricky to extract due to variety of codepaths and possible initialization ordering.
+// Note how multi-viewports w/ io.ConfigDpiScaleFonts=true will alter style.FontScaleDpi
 bool ImFontAtlasHeuristicShouldUseDefaultVectorFont(ImFontAtlas* atlas)
 {
     ImGuiContext* ctx = atlas->OwnerContext;
@@ -5127,10 +5140,10 @@ static void ImFontAtlasBuildUpdateTexDataLines(ImFontAtlas* atlas)
             // For integer thickness lines the one pixel line texture looks like this:
             // [  0  |  1  |  0  ]
             //    :...........:
-            // Since the texture samples are at the center of the texel, we only use range above.
+            // Since the texture samples are at the center of the texel, we only use the range above.
             // The result after bilinear filtering is a triangle across the used uv range.
             //
-            // To super 2x sample that signal, we end up with following texture:
+            // To super 2x sample that signal, we end up with the following texture:
             // [  0  |  .5 |  1  |  .5 |  0  ]
             //    :.......................:
             // One might think that there should be 2 opaque pixels in the middle section, but no since we're super sampling the triangle signal.
@@ -5234,9 +5247,9 @@ void ImFontAtlasFontDestroySourceData(ImFontAtlas* atlas, ImFontConfig* src)
 {
     IM_UNUSED(atlas);
     // IF YOU GET A CRASH IN THE IM_FREE() CALL HERE AND USED AddFontFromMemoryTTF():
-    // - DUE TO LEGACY REASON AddFontFromMemoryTTF() TRANSFERS MEMORY OWNERSHIP BY DEFAULT.
+    // - DUE TO LEGACY REASONS AddFontFromMemoryTTF() TRANSFERS MEMORY OWNERSHIP BY DEFAULT.
     // - IT WILL THEREFORE CRASH WHEN PASSED DATA WHICH MAY NOT BE FREED BY IMGUI.
-    // - USE `ImFontConfig font_cfg; font_cfg.FontDataOwnedByAtlas = false; io.Fonts->AddFontFromMemoryTTF(....., &cfg);` to disable passing ownership/
+    // - USE `ImFontConfig font_cfg; font_cfg.FontDataOwnedByAtlas = false; io.Fonts->AddFontFromMemoryTTF(....., &cfg);` to disable passing ownership.
     // WE WILL ADDRESS THIS IN A FUTURE REWORK OF THE API.
     if (src->FontDataOwnedByAtlas)
         IM_FREE(src->FontData);
@@ -5636,7 +5649,7 @@ void ImFontAtlasTextureRepack(ImFontAtlas* atlas, int w, int h)
     // Repack, lose discarded rectangle, copy pixels
     // FIXME-NEWATLAS: This is unstable because packing order is based on RectsIndex
     // FIXME-NEWATLAS-V2: Repacking in batch would be beneficial to packing heuristic, and fix stability.
-    // FIXME-NEWATLAS-TESTS: Test calling RepackTexture with size too small to fits existing rects.
+    // FIXME-NEWATLAS-TESTS: Test calling RepackTexture with size too small to fit existing rects.
     ImFontAtlasPackInit(atlas);
     ImVector<ImTextureRect> old_rects;
     ImVector<ImFontAtlasRectEntry> old_index = builder->RectsIndex;
@@ -6089,6 +6102,8 @@ static ImFontGlyph* ImFontBaked_BuildLoadGlyph(ImFontBaked* baked, ImWchar codep
         // Lazily load fallback glyph
         if (baked->FallbackGlyphIndex == -1 && baked->LoadNoFallback == 0)
             ImFontAtlasBuildSetupFontBakedFallback(baked);
+        if (only_load_advance_x)
+            *only_load_advance_x = baked->FallbackAdvanceX;
         return NULL;
     }
 
@@ -6146,7 +6161,7 @@ static ImFontGlyph* ImFontBaked_BuildLoadGlyph(ImFontBaked* baked, ImWchar codep
             // Special mode but only loading glyphs metrics. Will rasterize and pack later.
             if (!loader->FontBakedLoadGlyph(atlas, src, baked, loader_user_data_p, glyph_index, NULL, only_load_advance_x))
                 continue;
-            ImFontAtlasBakedAddFontGlyphAdvancedX(atlas, baked, src, codepoint, *only_load_advance_x);
+            *only_load_advance_x = ImFontAtlasBakedAddFontGlyphAdvancedX(atlas, baked, src, codepoint, *only_load_advance_x);
             return NULL;
         }
     }
@@ -6161,6 +6176,8 @@ static ImFontGlyph* ImFontBaked_BuildLoadGlyph(ImFontBaked* baked, ImWchar codep
     ImFontBaked_BuildGrowIndex(baked, codepoint + 1);
     baked->IndexAdvanceX[codepoint] = baked->FallbackAdvanceX;
     baked->IndexLookup[codepoint] = IM_FONTGLYPH_INDEX_NOT_FOUND;
+    if (only_load_advance_x)
+        *only_load_advance_x = baked->FallbackAdvanceX;
     return NULL;
 }
 
@@ -6485,7 +6502,7 @@ const ImWchar*  ImFontAtlas::GetGlyphRangesChineseSimplifiedCommon()
     // Sourced from https://zh.wiktionary.org/wiki/%E9%99%84%E5%BD%95:%E7%8E%B0%E4%BB%A3%E6%B1%89%E8%AF%AD%E5%B8%B8%E7%94%A8%E5%AD%97%E8%A1%A8
     // This table covers 97.97% of all characters used during the month in July, 1987.
     // You can use ImFontGlyphRangesBuilder to create your own ranges derived from this, by merging existing ranges or adding new characters.
-    // (Stored as accumulative offsets from the initial unicode codepoint 0x4E00. This encoding is designed to helps us compact the source code size.)
+    // (Stored as accumulative offsets from the initial unicode codepoint 0x4E00. This encoding is designed to help us compact the source code size.)
     static const short accumulative_offsets_from_0x4E00[] =
     {
         0,1,2,4,1,1,1,1,2,1,3,2,1,2,2,1,1,1,1,1,5,2,1,2,3,3,3,2,2,4,1,1,1,2,1,5,2,3,1,2,1,2,1,1,2,1,1,2,2,1,4,1,1,1,1,5,10,1,2,19,2,1,2,1,2,1,2,1,2,
@@ -6549,7 +6566,7 @@ const ImWchar*  ImFontAtlas::GetGlyphRangesChineseSimplifiedCommon()
 
 const ImWchar*  ImFontAtlas::GetGlyphRangesJapanese()
 {
-    // 2999 ideograms code points for Japanese
+    // 2999 ideogram code points for Japanese
     // - 2136 Joyo (meaning "for regular use" or "for common use") Kanji code points
     // - 863 Jinmeiyo (meaning "for personal name") Kanji code points
     // - Sourced from official information provided by the government agencies of Japan:
@@ -6568,7 +6585,7 @@ const ImWchar*  ImFontAtlas::GetGlyphRangesJapanese()
     //     - (Wikipedia) https://en.wikipedia.org/wiki/Jinmeiy%C5%8D_kanji
     // - Missing 1 Joyo Kanji: U+20B9F (Kun'yomi: Shikaru, On'yomi: Shitsu,shichi), see https://github.com/ocornut/imgui/pull/3627 for details.
     // You can use ImFontGlyphRangesBuilder to create your own ranges derived from this, by merging existing ranges or adding new characters.
-    // (Stored as accumulative offsets from the initial unicode codepoint 0x4E00. This encoding is designed to helps us compact the source code size.)
+    // (Stored as accumulative offsets from the initial unicode codepoint 0x4E00. This encoding is designed to help us compact the source code size.)
     static const short accumulative_offsets_from_0x4E00[] =
     {
         0,1,2,4,1,1,1,1,2,1,3,3,2,2,1,5,3,5,7,5,6,1,2,1,7,2,6,3,1,8,1,1,4,1,1,18,2,11,2,6,2,1,2,1,5,1,2,1,3,1,2,1,2,3,3,1,1,2,3,1,1,1,12,7,9,1,4,5,1,
@@ -6833,7 +6850,7 @@ ImFontGlyph* ImFontAtlasBakedAddFontGlyph(ImFontAtlas* atlas, ImFontBaked* baked
 }
 
 // FIXME: Code is duplicated with code above.
-void ImFontAtlasBakedAddFontGlyphAdvancedX(ImFontAtlas* atlas, ImFontBaked* baked, ImFontConfig* src, ImWchar codepoint, float advance_x)
+float ImFontAtlasBakedAddFontGlyphAdvancedX(ImFontAtlas* atlas, ImFontBaked* baked, ImFontConfig* src, ImWchar codepoint, float advance_x)
 {
     IM_UNUSED(atlas);
     if (src != NULL)
@@ -6853,6 +6870,7 @@ void ImFontAtlasBakedAddFontGlyphAdvancedX(ImFontAtlas* atlas, ImFontBaked* bake
 
     ImFontBaked_BuildGrowIndex(baked, codepoint + 1);
     baked->IndexAdvanceX[codepoint] = advance_x;
+    return advance_x;
 }
 
 // Copy to texture, post-process and queue update for backend
@@ -7085,7 +7103,7 @@ const char* ImFontCalcWordWrapPositionEx(ImFont* font, float size, const char* t
     //  "aaa bbb, ccc,ddd. eee   fff. ggg!"
     //      ^    ^    ^   ^   ^__    ^    ^
 
-    // Skip extra blanks after a line returns (that includes not counting them in width computation)
+    // Skip extra blanks after a line break (that includes not counting them in width computation)
     // e.g. "Hello    world" --> "Hello" "World"
 
     // Cut words that cannot possibly fit within one line.
@@ -7559,6 +7577,7 @@ begin:
 // - RenderArrow()
 // - RenderBullet()
 // - RenderCheckMark()
+// - RenderArrowDockMenu()
 // - RenderRectFilledInRangeH()
 // - RenderRectFilledWithHole()
 //-----------------------------------------------------------------------------
@@ -7629,6 +7648,14 @@ void ImGui::RenderCheckMark(ImDrawList* draw_list, ImVec2 pos, ImU32 col, float 
     draw_list->PathLineTo(ImVec2(bx, by));
     draw_list->PathLineTo(ImVec2(bx + third * 2.0f, by - third * 2.0f));
     draw_list->PathStroke(col, thickness, ImDrawFlags_AALineEnds);
+}
+
+// This is less wide than RenderArrow() and we use it in dock nodes instead of the regular RenderArrow() to denote a change of functionality,
+// and because the saved space means that the left-most tab label can stay at exactly the same position as the label of a loose window.
+void ImGui::RenderArrowDockMenu(ImDrawList* draw_list, ImVec2 p_min, float sz, ImU32 col)
+{
+    draw_list->AddRectFilled(p_min + ImVec2(sz * 0.20f, sz * 0.15f), p_min + ImVec2(sz * 0.80f, sz * 0.30f), col);
+    draw_list->AddTriangleFilled(p_min + ImVec2(sz * 0.20f, sz * 0.45f), p_min + ImVec2(sz * 0.80f, sz * 0.45f), p_min + ImVec2(sz * 0.50f, sz * 0.85f), col);
 }
 
 static inline float ImAcos01(float x)
@@ -7781,7 +7808,7 @@ void ImGui::RenderColorRectWithAlphaCheckerboard(ImDrawList* draw_list, ImVec2 p
 //-----------------------------------------------------------------------------
 // Compressed with stb_compress() then converted to a C array and encoded as base85.
 // Use the program in misc/fonts/binary_to_compressed_c.cpp to create the array from a TTF file.
-// The purpose of encoding as base85 instead of "0x00,0x01,..." style is only save on _source code_ size.
+// The purpose of encoding as base85 instead of "0x00,0x01,..." style is only to save on _source code_ size.
 // Decompression from stb.h (public domain) by Sean Barrett https://github.com/nothings/stb/blob/master/stb.h
 //-----------------------------------------------------------------------------
 

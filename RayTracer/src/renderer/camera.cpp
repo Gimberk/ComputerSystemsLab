@@ -6,8 +6,10 @@ void camera::append_accumulation(const int x, const int y, const color col) {
 }
 
 void camera::clear_accumulation() {
-	std::fill(accumulation.begin(), accumulation.end(), color(0, 0, 0));
+	std::fill(accumulation.begin(), accumulation.end(), color());
 	accumulation_count = 0;
+
+	pixels.assign(pixels.size(), pixel_statistics{});
 }
 
 const vec3 camera::forward_vector() const {
