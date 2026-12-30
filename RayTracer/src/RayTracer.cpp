@@ -1,75 +1,64 @@
-#include "settings/world_settings.h"
 #include <filesystem>
 #include <format>
 #include <memory>
 
-#ifdef _MSC_VER
-#include <glad/glad.h>
-#include <GLFW/glfw3.h>
+#include "application/application_window.h"
 
-#include "ext/imgui/imgui.h"
-#include "ext/imgui/imgui_impl_glfw.h"
-#include "ext/imgui/imgui_impl_opengl3.h"
-#endif
+#include "renderer/world.h"
 
-#include "world.h"
+#include "renderer/utility/color.h"
+#include "renderer/utility/vec3.h"
 
-#include "utility/color.h"
-#include "utility/vec3.h"
+#include "renderer/settings/atrous_settings.h"
+#include "renderer/utility/atrous.h"
 
-#include "utility/thread_pool.h"
+#include "renderer/utility/thread_pool.h"
 
-#include "hittables/mesh.h"
-#include "hittables/primitives/plane.h"
-#include "hittables/primitives/sphere.h"
+#include "renderer/hittables/mesh.h"
+#include "renderer/hittables/primitives/plane.h"
+#include "renderer/hittables/primitives/sphere.h"
 
-#include "utility/atrous.h"
-#include "settings/atrous_settings.h"
-
-#include "utility/model_loader.h"
+#include "renderer/utility/model_loader.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "ext/stb_image.h"
 #include "ext/stb_image_write.h"
 
-bool first_mouse = true;
-float last_x, last_y;
-
 camera cam;
 
-// mouse input is only necessary when compiled on home device
-#ifdef _MSC_VER
-static void framebuffer_size_callback(GLFWwindow* window, int width, int height) {
-	glViewport(0, 0, width, height);
-}
+static void apply_post_processing(const atrous_settings& settings, std::vector<color> hdr,
+	const std::vector<pixel_statistics>& pixel_stats, std::vector<unsigned char>& framebuffer,
+	const std::vector<double>& normals, const std::vector<double>& depths) {
+	// a funky lambda to average each pixel's color in the accumulation
+	std::transform(hdr.begin(), hdr.end(), pixel_stats.begin(), hdr.begin(),
+		[](const color& v, const pixel_statistics& s) {
+			return v / s.sample_count;
+		});
 
-static void mouse_callback(GLFWwindow* window, double x_in, double y_in) {
-	const float x_pos = static_cast<float>(x_in), y_pos = static_cast<float>(y_in);
-
-	if (first_mouse) {
-		last_x = x_pos;
-		last_y = y_pos;
-		first_mouse = false;
+	// run an N-pass A-Trous denoiser
+	for (int pass = 0; pass < settings.pass_count; pass++) {
+		const int step_size = std::pow(2, pass);
+		atrous::atrous_pass(step_size, settings, hdr, normals, depths);
 	}
 
-	float x_offset = x_pos - last_x;
-	float y_offset = y_pos - last_y;
-	last_x = x_pos;
-	last_y = y_pos;
+	for (int index = 0; index < hdr.size(); index++) {
+		color& averaged = hdr[index];
 
-	const float sensitivity = 0.1f;
-	x_offset *= sensitivity;
-	y_offset *= sensitivity;
+		// tone-map the pixels so they are all in the same format a S-RGB monitor expects them to be.
+		averaged = aces_filmic(averaged);
 
-	cam.yaw -= x_offset;
-	cam.pitch -= y_offset;
+		// apply gamma correction
+		const double inv_gamma = 1.0 / 2.2;
+		double corrected_x = std::clamp(std::pow(averaged.x, inv_gamma), 0.0, 1.0);
+		double corrected_y = std::clamp(std::pow(averaged.y, inv_gamma), 0.0, 1.0);
+		double corrected_z = std::clamp(std::pow(averaged.z, inv_gamma), 0.0, 1.0);
 
-	cam.pitch = std::clamp(cam.pitch, -89.0, 89.0);
-			
-	cam.update_camera();
+		framebuffer[3 * index] = static_cast<unsigned char>(255.999 * corrected_x);
+		framebuffer[3 * index + 1] = static_cast<unsigned char>(255.999 * corrected_y);
+		framebuffer[3 * index + 2] = static_cast<unsigned char>(255.999 * corrected_z);
+	}
 }
-#endif
 
 int main()
 {
@@ -93,7 +82,7 @@ int main()
 
 	// scene settings
 
-	world_settings settings;
+	render_settings settings;
 
 	// russian roulette
 	settings.max_ray_depth = 50;
@@ -182,7 +171,7 @@ int main()
 		point3(0.58, -0.70, -2.40),
 		0.23,
 		std::make_unique<material>(
-			color(0.22, 0.38, 0.72), 1, 1, color(0.22, 0.38, 0.72)
+			color(0.22, 0.38, 0.72), 1, 0.25, color(0.22, 0.38, 0.72)
 		)
 	));
 
@@ -230,162 +219,20 @@ int main()
 
 	std::cout << "Image Width: " << cam.image_width << ", " << "Image Height: " << cam.image_height << '\n';
 
+	application_window window(1920, 1080, "Isn't this where... we came in?");
+	while (!window.should_close()) {
+		std::vector<unsigned char> frame(cam.image_width * cam.image_height * 3);
+		std::vector<color> hdr = cam.get_final_accumulation(); // makes a modifiable copy
+		const std::vector<pixel_statistics>& pixel_stats = scene.read_pixels_statistics(); // reads from an immutable copy
+
+		apply_post_processing(atrous, hdr, pixel_stats, frame, scene.normals, scene.depths);
+
+		window.update_texture(frame);
+	}
+
 	// create the window; only run when compiled on home device
 	#ifndef _MSC_VER
-	if (!glfwInit()) {
-		std::cerr << "Failed to initialize GLFW\n";
-		return -1;
-	}
-
-	// set to opengl 4.6
-	glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
-	glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 6);
-	glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-
-	GLFWwindow* window = glfwCreateWindow(cam.image_width, cam.image_height, "Isn't this where... we came in?", NULL, NULL);
-	if (!window) {
-		std::cerr << "Failed to create GLFW window\n";
-		glfwTerminate();
-		return -1;
-	}
-	glfwMakeContextCurrent(window);
-	glfwSetFramebufferSizeCallback(window, framebuffer_size_callback);
-
-	IMGUI_CHECKVERSION();
-	ImGui::CreateContext();
-	ImGuiIO& io = ImGui::GetIO(); (void)io;
-	io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-
-	ImGui::StyleColorsDark();
-
-	ImGui_ImplGlfw_InitForOpenGL(window, true);
-	ImGui_ImplOpenGL3_Init("#version 460");
-
-	// init GLAD
-	if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress)) {
-		std::cerr << "Failed to initialize GLAD\n";
-		return -1;
-	}
-
-	// set up the texture for the Ray Tracer to output to
-	GLuint texture;
-	glGenTextures(1, &texture);
-	glBindTexture(GL_TEXTURE_2D, texture);
-
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-
-	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, cam.image_width, cam.image_height, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
-
-	GLuint fbo; // framebuffer object
-	glGenFramebuffers(1, &fbo);
-	glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-
-	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
-	glBindFramebuffer(GL_FRAMEBUFFER, 0); // unbind the fbo
-
-	glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
-	glfwSetCursorPosCallback(window, mouse_callback);
-
-	while (!glfwWindowShouldClose(window)) {
-		glfwPollEvents();
-
-		// inputs - to be moved later
-		if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS) glfwSetWindowShouldClose(window, true);
-
-		vec3 directional;
-
-		if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) directional += cam.forward_vector();
-		if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS) directional -= cam.forward_vector();
-		if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) directional -= cam.right_vector();
-		if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS) directional += cam.right_vector();
-
-		if (glfwGetKey(window, GLFW_KEY_P) == GLFW_PRESS) std::cout << cam.center << ' ' << cam.pitch << ' ' << cam.yaw << '\n';
-
-		if (!directional.near_zero()) cam.center += unit_vector(directional) * cam.speed;
-
-		cam.update_camera();
-
-		std::vector<unsigned char>* frame = scene.generate_image(&pool);
-
-		/*
-		if (cam.get_accumulation_count() == 50) {
-			// run a 5-pass A-Trous denoiser
-			for (int pass = 0; pass < 5; pass++) {
-				const int step_size = std::pow(2, pass);
-				atrous::atrous_pass(step_size, atrous, *frame, scene.normals, scene.depths);
-			}
-
-			for (int y = 0; y < cam.image_height; y++) {
-				for (int x = 0; x < cam.image_width; x++) {
-					const int index = x + (y * cam.image_width);
-					const color col(frame->at(index * 3), frame->at(index * 3 + 1), frame->at(index * 3 + 2));
-
-					cam.accumulation[index] = col;
-				}
-			}
-
-			std::cout << "\nRan A Trous!";
-		}
-		*/
-
-		// upload the ray tracer data to the texture
-		glBindTexture(GL_TEXTURE_2D, texture);
-		glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, cam.image_width, cam.image_height,
-			GL_RGB, GL_UNSIGNED_BYTE, frame->data());
-
-		const double frame_time = scene.get_time_for_last_frame();
-
-		// configure blit buffers
-		glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo);
-		glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
-
-		glClear(GL_COLOR_BUFFER_BIT);
-
-		// blit the pixels to the screen
-		glBlitFramebuffer(0, 0, cam.image_width, cam.image_height, 0, cam.image_height, cam.image_width, 
-			0, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-		
-		ImGui_ImplOpenGL3_NewFrame();
-		ImGui_ImplGlfw_NewFrame();
-
-		ImGui::NewFrame();
-
-		ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f), ImGuiCond_Always);
-		ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize, ImGuiCond_Always);
-
-		ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
-		ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
-
-		ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar			| 
-								 ImGuiWindowFlags_NoResize				| 
-								 ImGuiWindowFlags_NoMove				| 
-								 ImGuiWindowFlags_NoScrollbar			| 
-								 ImGuiWindowFlags_NoSavedSettings		| 
-								 ImGuiWindowFlags_NoInputs				|
-								 ImGuiWindowFlags_NoBackground;
-
-		const std::string fps = std::format("{:.1f} fps", 1.0 / frame_time);
-
-		if (ImGui::Begin("Overlay", nullptr, flags)) ImGui::Text(fps.c_str());
-		ImGui::End();
-		
-		ImGui::PopStyleColor(2);
-
-		ImGui::Render();
-		ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
-
-		glfwSwapBuffers(window);
-	}
-
-	glDeleteFramebuffers(1, &fbo);
-	glDeleteTextures(1, &texture);
-	glfwTerminate();
-	#else
-
-	const int accumulation_count = 1000;
+	const int accumulation_count = 100;
 
 	double total_time_taken = 0;
 	for (int frame_ct = 0; frame_ct < accumulation_count - 1; frame_ct++){
@@ -406,35 +253,8 @@ int main()
 	std::vector<unsigned char> framebuffer(cam.image_width * cam.image_height * 3);
 	std::vector<color> hdr = cam.get_final_accumulation(); // makes a modifiable copy
 	const std::vector<pixel_statistics>& pixel_stats = scene.read_pixels_statistics(); // reads from an immutable copy
-	
-	// a funky to average each pixel's color in the accumulation
-	std::transform(hdr.begin(), hdr.end(), pixel_stats.begin(), hdr.begin(),
-		[](const color& v, const pixel_statistics& s) {
-			return v / s.sample_count;
-		});
 
-	// run a N-pass A-Trous denoiser
-	for (int pass = 0; pass < atrous.pass_count; pass++) {
-		const int step_size = std::pow(2, pass);
-		atrous::atrous_pass(step_size, atrous, hdr, scene.normals, scene.depths);
-	}
-
-	for (int index = 0; index < hdr.size(); index++) {
-		color& averaged = hdr[index];
-
-		// tone-map the pixels so they are all in the same format a S-RGB monitor expects them to be.
-		averaged = aces_filmic(averaged);
-
-		// apply gamma correction
-		const double inv_gamma = 1.0 / 2.2;
-		double corrected_x = std::clamp(std::pow(averaged.x, inv_gamma), 0.0, 1.0);
-		double corrected_y = std::clamp(std::pow(averaged.y, inv_gamma), 0.0, 1.0);
-		double corrected_z = std::clamp(std::pow(averaged.z, inv_gamma), 0.0, 1.0);
-
-		framebuffer[3 * index] = static_cast<unsigned char>(255.999 * corrected_x);
-		framebuffer[3 * index + 1] = static_cast<unsigned char>(255.999 * corrected_y);
-		framebuffer[3 * index + 2] = static_cast<unsigned char>(255.999 * corrected_z);
-	}
+	apply_post_processing(atrous, hdr, pixel_stats, framebuffer, scene.normals, scene.depths);
 
 	const int channels = 3;
 	const int stride_in_bytes = cam.image_width * channels;

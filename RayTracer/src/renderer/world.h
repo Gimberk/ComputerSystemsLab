@@ -19,7 +19,7 @@
 
 #include "utility/io/file.h"
 
-#include "settings/world_settings.h"
+#include "settings/render_settings.h"
 
 class world {
 public:
@@ -33,7 +33,7 @@ public:
 
 public:
 
-	world(camera* cam, world_settings& settings) : 
+	world(camera* cam, render_settings& settings) :
 		settings(settings), cam(cam), sky(nullptr), normals(cam->image_width * cam->image_height * 3), 
 		depths(cam->image_width * cam->image_height), pixels(cam->image_width * cam->image_height) {
 		//file::load_frame_buffer_progress(&framebuffer);
@@ -42,7 +42,7 @@ public:
 		load_settings();
 	}
 
-	world(camera* cam, skybox* sky, world_settings& settings) : 
+	world(camera* cam, skybox* sky, render_settings& settings) :
 		settings(settings), cam(cam), sky(sky), normals(cam->image_width * cam->image_height * 3), 
 		depths(cam->image_width * cam->image_height), pixels(cam->image_width * cam->image_height) {
 		//file::load_frame_buffer_progress(&framebuffer);
@@ -69,7 +69,7 @@ public:
 	const std::vector<pixel_statistics>& read_pixels_statistics() const { return pixels; }
 
 private:
-	world_settings settings;
+	render_settings settings;
 
 	double time_for_last_frame = 0;	
 
