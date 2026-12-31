@@ -153,6 +153,7 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="src\renderer\renderer.cpp" />
     <ClCompile Include="src\application\application_window.cpp" />
     <ClCompile Include="src\application\interface.cpp" />
     <ClCompile Include="src\ext\imgui\backends\imgui_impl_glfw.cpp" />
@@ -181,6 +182,7 @@
     <ClCompile Include="src\renderer\hittables\primitives\triangle.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="src\renderer\renderer.h" />
     <ClInclude Include="src\application\interface.h" />
     <ClInclude Include="src\application\application_window.h" />
     <ClInclude Include="src\ext\imgui\backends\imgui_impl_glfw.h" />

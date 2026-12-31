@@ -13,9 +13,6 @@
 class camera {
 public:
 	// a bunch of lame camera math stuff
-	const double aspect_ratio = 16.0 / 9.0;  
-	const int image_width = 600; // 600 / height = 1.77; height = 400 / 1.77; height = image_width / aspect_ratio 
-
 	double focal_length = 1;
 	point3 center;
 
@@ -28,21 +25,32 @@ public:
 
 	double speed = 0.1;
 
-	const int image_height = int(image_width / aspect_ratio) < 1 ? 1 : image_width / aspect_ratio; // ensure the height is at least 1
+	double viewport_height;
+	double viewport_width;
 
-	const double viewport_height = 2;
-	const double viewport_width = viewport_height * (double(image_width) / image_height);
+	vec3 viewport_u, viewport_v;
 
-	const vec3 viewport_u = vec3(viewport_width, 0, 0), viewport_v = vec3(0, -viewport_height, 0);
+	vec3 pixel_delta_u;
+	vec3 pixel_delta_v;
 
-	vec3 pixel_delta_u = viewport_u / image_width;
-	vec3 pixel_delta_v = viewport_v / image_height;
+	vec3 viewport_uppper_left;
+	vec3 pixel00_location;
 
-	vec3 viewport_uppper_left = center - vec3(0, 0, focal_length) - viewport_u / 2 - viewport_v / 2;
-	vec3 pixel00_location = viewport_uppper_left + 0.5 * (pixel_delta_u + pixel_delta_v);
+	camera(int image_width, int image_height) : 
+		center(vec3(0, 0, 0.5)), accumulation(image_width * image_height), accumulation_count(0), pixels(image_width * image_height),
+		image_height(image_height), image_width(image_width) {
+		viewport_height = 2;
+		viewport_width = viewport_height * (double(image_width) / image_height);
 
-	camera() : center(vec3(0, 0, 0.5)), accumulation(image_width * image_height), accumulation_count(0),
-		pixels(image_width * image_height) {}
+		viewport_u = vec3(viewport_width, 0, 0);
+		viewport_v = vec3(0, -viewport_height, 0);
+
+		pixel_delta_u = viewport_u / image_width;
+		pixel_delta_v = viewport_v / image_height;
+
+		viewport_uppper_left = center - vec3(0, 0, focal_length) - viewport_u / 2 - viewport_v / 2;
+		pixel00_location = viewport_uppper_left + 0.5 * (pixel_delta_u + pixel_delta_v);
+	}
 
 	const vec3 forward_vector() const;
 
@@ -63,6 +71,9 @@ public:
 	std::vector<color> accumulation;
 
 	std::vector<pixel_statistics> pixels;
+
+	int image_width;
+	int image_height;
 private:
 	std::atomic<int> accumulation_count;
 };

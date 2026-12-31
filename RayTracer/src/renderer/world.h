@@ -32,17 +32,16 @@ public:
 	std::vector<double> normals, depths;
 
 public:
-
-	world(camera* cam, render_settings& settings) :
-		settings(settings), cam(cam), sky(nullptr), normals(cam->image_width * cam->image_height * 3), 
+	world(camera* cam, std::shared_ptr<render_settings>& settings) :
+		settings(settings), cam(cam), sky(nullptr), normals(cam->image_width * cam->image_height * 3),
 		depths(cam->image_width * cam->image_height)  {
 		//file::load_frame_buffer_progress(&framebuffer);
 
 		load_settings();
 	}
 
-	world(camera* cam, skybox* sky, render_settings& settings) :
-		settings(settings), cam(cam), sky(sky), normals(cam->image_width * cam->image_height * 3), 
+	world(camera* cam, skybox* sky, std::shared_ptr<render_settings>& settings) :
+		settings(settings), cam(cam), sky(sky), normals(cam->image_width * cam->image_height * 3),
 		depths(cam->image_width * cam->image_height) {
 		//file::load_frame_buffer_progress(&framebuffer);
 
@@ -64,8 +63,10 @@ public:
 
 	void populate_buffers(std::vector<double>& normal_out, std::vector<double>& depth_out);
 
+	skybox* get_skybox_ptr() { return sky; }
+
 private:
-	render_settings settings;
+	std::shared_ptr<render_settings> settings;
 
 	double time_for_last_frame = 0;	
 
@@ -93,6 +94,6 @@ private:
 	const std::shared_ptr<primitive>& sample_random_light_source() const;
 
 	void load_settings() {
-		if (!settings.is_valid()) throw std::runtime_error("Invalid World Settings.");
+		if (!settings->is_valid()) throw std::runtime_error("Invalid world settings.");
 	}
 };

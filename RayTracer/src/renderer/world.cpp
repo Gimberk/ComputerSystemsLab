@@ -141,7 +141,7 @@ const color world::estimate_indirect_lighting(const vec3& wo, const ray& incomin
 		const color next_throughput = throughput * albedo;
 
 		double rr_compensation = 1.0;
-		if (depth >= settings.russian_roulette_depth)
+		if (depth >= settings->russian_roulette_depth)
 			if (determine_russian_roulette_compensation(next_throughput, rr_compensation)) return world::BLACK;
 
 		const ray scattered(hit_point + normal * epsilon, reflected);
@@ -161,7 +161,7 @@ const color world::estimate_indirect_lighting(const vec3& wo, const ray& incomin
 	const color next_throughput = throughput * bsdf_weight;
 
 	double rr_compensation = 1.0;
-	if (depth >= settings.russian_roulette_depth)
+	if (depth >= settings->russian_roulette_depth)
 		if (determine_russian_roulette_compensation(next_throughput, rr_compensation)) return world::BLACK;
 
 	const ray scattered(hit_point + normal * epsilon, wi);
@@ -184,7 +184,7 @@ const bool world::determine_russian_roulette_compensation(const color& next_thro
 color world::ray_color(const ray& r, const int depth, const double previous_bsdf_pdf,
 	const point3& previous_point, const bool has_previous_surface, const bool previous_was_delta, const color& throughput) const {
 
-	if (depth >= settings.max_ray_depth) return BLACK;
+	if (depth >= settings->max_ray_depth) return BLACK;
 
 	hit_record record = intersect_world(r);
 
@@ -316,8 +316,8 @@ void world::process_pixel_subsection(int start_x, int end_x, int start_y, int en
 			
 			// store pixel stats for adaptive sampling
 			stats.add_sample(average_color);
-			if (stats.sample_count >= settings.min_samples && stats.sample_count % settings.samples_per_convergence_check == 0) 
-				stats.converged = stats.is_converged(settings.absolute_tolerance, settings.relative_tolerance);
+			if (stats.sample_count >= settings->min_samples && stats.sample_count % settings->samples_per_convergence_check == 0)
+				stats.converged = stats.is_converged(settings->absolute_tolerance, settings->relative_tolerance);
 
 			// add this color to the accumulation of each frame so far
 			cam->append_accumulation(c, row, average_color);
