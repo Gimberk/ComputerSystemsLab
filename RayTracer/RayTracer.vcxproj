@@ -190,9 +190,7 @@
     <ClInclude Include="src\ext\imgui\backends\imgui_impl_opengl3_loader.h" />
     <ClInclude Include="src\ext\imgui\imgui_stdlib.h" />
     <ClInclude Include="src\renderer\materials\cook_torrance.h" />
-    <ClInclude Include="src\renderer\settings\atrous_settings.h" />
     <ClInclude Include="src\renderer\settings\render_settings.h" />
-    <ClInclude Include="src\renderer\settings\settings.h" />
     <ClInclude Include="src\renderer\utility\atrous.h" />
     <ClInclude Include="src\renderer\utility\io\file.h" />
     <ClInclude Include="src\ext\imgui\imconfig.h" />

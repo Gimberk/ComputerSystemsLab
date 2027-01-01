@@ -5,7 +5,6 @@
 
 #include <vector>
 
-#include "settings/atrous_settings.h"
 #include "settings/render_settings.h"
 
 #include "utility/pixel_statistics.h"
@@ -15,7 +14,7 @@
 #include <memory>
 
 struct renderer {
-	renderer(std::shared_ptr<render_settings> settings, std::shared_ptr<atrous_settings> atrous, skybox* sky = nullptr);
+	renderer(std::shared_ptr<render_settings> settings, skybox* sky = nullptr);
 
 	void clear_accumulation();
 
@@ -29,11 +28,10 @@ private:
 	void initialize(skybox* sky = nullptr);
 
 private:
-	thread_pool pool;
 
 	std::shared_ptr<render_settings> settings;
-	std::shared_ptr<atrous_settings> atrous;
 
+	std::unique_ptr<thread_pool> pool = nullptr;
 	std::unique_ptr<world> scene = nullptr;
 	std::unique_ptr<camera> cam = nullptr;
 };

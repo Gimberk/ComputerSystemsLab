@@ -14,7 +14,8 @@ public:
 	mesh(const mesh&) = delete;
 	mesh& operator=(const mesh&) = delete;
 
-	mesh(const std::vector<std::shared_ptr<triangle>>& tris, std::unique_ptr<material> mat);
+	mesh(const std::vector<std::shared_ptr<triangle>>& tris, std::unique_ptr<material> mat, 
+		const bool use_acceleration, const bool use_one_layer_acceleration);
 
 	const hit_record intersect(const ray& r) override;
 
@@ -27,6 +28,12 @@ public:
 	const point3 sample_random_point() const override;
 
 	const aabb compute_bounds() const;
+
+	bool use_acceleration = true;
+	bool use_one_layer_acceleration = true;
+
+private:
+	const hit_record legacy_intersection(const ray& r) const;
 
 private:
 	double total_area;

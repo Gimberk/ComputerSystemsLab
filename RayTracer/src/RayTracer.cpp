@@ -36,29 +36,11 @@ int main()
 	#endif
 
 	auto settings = std::make_shared<render_settings>();
-	settings->aspect_ratio = 16.0 / 9.0;
 	settings->set_image_width(600);
+	settings->maximum_worker_count = std::thread::hardware_concurrency();
+	settings->worker_count = settings->maximum_worker_count;
 
-	// russian roulette
-	settings->max_ray_depth = 50;
-	settings->russian_roulette_depth = 5;
-
-	// adaptive sampling
-	settings->absolute_tolerance = 0.005;
-	settings->relative_tolerance = 0.05;
-	settings->min_samples = 200;
-	settings->samples_per_convergence_check = 50;
-
-	auto atrous = std::make_shared<atrous_settings>();
-	atrous->image_width = settings->get_image_width();
-	atrous->image_height = settings->get_image_height();
-
-	atrous->c_phi = 0.05;
-	atrous->d_phi = 0.15;
-	atrous->n_phi = 0.15;
-	atrous->pass_count = 3;
-	
-	renderer renderer(settings, atrous, &sky);
+	renderer renderer(settings, &sky);
 
 	std::cout << "Image Width: " << settings->get_image_width() << ", " << "Image Height: " << settings->get_image_height() << '\n';
 
@@ -74,12 +56,14 @@ int main()
 		std::vector<unsigned char> local_frame(settings->get_image_width() * settings->get_image_height() * 3);
 
 		while (keep_rendering) {
-			if (!settings->running) continue;
-
 			if (settings->reset_accumulation.exchange(false)) {
 				renderer.clear_accumulation();
+				local_frame.resize(settings->get_image_width() * settings->get_image_height() * 3);
+				shared_frame.resize(settings->get_image_width() * settings->get_image_height() * 3);
 				sample_count = 0;
 			}
+
+			if (!settings->running) continue;
 
 			if (settings->reset_accumulation.load()) continue;
 
@@ -106,7 +90,7 @@ int main()
 			window.update_texture(shared_frame, settings->get_image_width(), settings->get_image_height());
 		}
 
-		interface::render(window, settings, atrous);
+		interface::render(window, settings);
 
 		window.end_frame();
 	}

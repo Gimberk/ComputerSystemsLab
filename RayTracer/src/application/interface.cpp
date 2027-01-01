@@ -5,6 +5,12 @@
 #include "interface.h"
 
 namespace interface {
+    void restart_render(std::shared_ptr<render_settings> settings) {
+        settings->reset_accumulation.store(true);
+        if (!settings->running)
+            settings->imgui_reset_accumulation.store(true);
+    }
+
 	void render_viewport_panel(GLuint texture, ImVec2 render_dimensions, std::shared_ptr<render_settings> settings) {
 		ImGui::Begin("Viewport");
 		
@@ -60,9 +66,7 @@ namespace interface {
         ImGui::SameLine();
 
         if (ImGui::Button("Restart", ImVec2(90, 0))) {
-            settings->reset_accumulation.store(true);
-            if (!settings->running)
-                settings->imgui_reset_accumulation.store(true);
+            restart_render(settings);
         }
 
         ImGui::SameLine();
@@ -91,20 +95,36 @@ namespace interface {
 
         if (ImGui::CollapsingHeader("Image Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
 
+            ImGui::BeginDisabled(settings->running);
             ImGui::Text("Resolution");
 
-            ImGui::SetNextItemWidth(110);
-            ImGui::InputInt("Width", &settings->height);
+            ImGui::SetNextItemWidth(40);
+            ImGui::InputInt("Image Width", &settings->width, 0);
 
-            ImGui::SetNextItemWidth(110);
-            ImGui::InputInt("Height", &settings->width);
+            int aspect_num = 16, aspect_denom = 9;
+
+            ImGui::SetNextItemWidth(30);
+            ImGui::InputInt("##Aspect RatioNum", &aspect_num, 0);
+            ImGui::SameLine();
+            ImGui::Text(":");
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(30);
+            ImGui::InputInt("##Aspect RatioDenom", &aspect_denom, 0);
+            ImGui::SameLine();
+            ImGui::Text("Aspect Ratio");
+            if (ImGui::Button("Apply Dimensions")) {
+                settings->aspect_ratio = static_cast<float>(aspect_num) / aspect_denom;
+                settings->set_image_width(settings->width);
+                restart_render(settings);
+            }
+            ImGui::EndDisabled();
 
             ImGui::Separator();
 
             ImGui::Text("Sampling");
 
             //ImGui::SetNextItemWidth(-1);
-            ImGui::SliderInt("Samples per pixel", &settings->samples_per_pixel, 1, 4096);
+            ImGui::SliderInt("Samples per pixel", &settings->samples_per_pixel, 1, 128);
 
             //ImGui::SetNextItemWidth(-1);
             ImGui::SliderInt("Maximum ray depth", &settings->max_ray_depth, 1, 64);
@@ -123,7 +143,7 @@ namespace interface {
             //ImGui::SetNextItemWidth(-1);
             ImGui::SliderInt("Minimum samples", &settings->min_samples, 1, 1024);
             //ImGui::SetNextItemWidth(-1);
-            ImGui::SliderInt("Samples Per Convergence Check", &settings->samples_per_convergence_check, 1, 1024);
+            ImGui::SliderInt("Samples Per Convergence Check", &settings->samples_per_convergence_check, 1, 512);
 
             ImGui::EndDisabled();
         }
@@ -144,7 +164,7 @@ namespace interface {
             ImGui::SliderInt("Worker threads", &settings->worker_count,
                 1, settings->maximum_worker_count);
 
-            ImGui::Checkbox("Reserve one thread for UI", &settings->reserve_ui_thread);
+            ImGui::SliderInt("Tile size", &settings->tile_size, 4, 128);
 
             ImGui::EndDisabled();
 
@@ -153,10 +173,21 @@ namespace interface {
             ImGui::Text("Rendering");
 
             //ImGui::SetNextItemWidth(-1);
-            ImGui::SliderInt("Tile size", &settings->tile_size, 4, 128);
 
             ImGui::Checkbox("Enable BVH", &settings->use_bvh);
+
+            ImGui::BeginDisabled(settings->use_bvh);
+            ImGui::Checkbox("Enable One-Layer BVH", &settings->use_one_layer_bvh);
+            ImGui::EndDisabled();
+
             ImGui::Checkbox("Enable SIMD", &settings->use_simd);
+
+            ImGui::Text("Russian Roulette");
+            ImGui::Checkbox("Enable Russian Roulette", &settings->use_rr);
+
+            ImGui::BeginDisabled(!settings->use_rr);
+            ImGui::SliderInt("Depth", &settings->russian_roulette_depth, 1, 16);
+            ImGui::EndDisabled();
         }
 
         // ============================================================
@@ -269,7 +300,7 @@ namespace interface {
         ImGui::End();
 	}
 
-	void render(application_window& window, std::shared_ptr<render_settings> settings, std::shared_ptr<atrous_settings> atrous) {
+	void render(application_window& window, std::shared_ptr<render_settings> settings) {
 		render_viewport_panel(window.get_texture(), window.get_viewport_size(), settings);
 		render_settings_panel(settings);
 	}

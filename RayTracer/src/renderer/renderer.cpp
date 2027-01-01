@@ -7,15 +7,18 @@
 #include "utility/model_loader.h"
 #include "utility/color.h"
 
-renderer::renderer(std::shared_ptr<render_settings> settings, std::shared_ptr<atrous_settings> atrous, skybox* sky)
+#include "utility/atrous.h"
+
+renderer::renderer(std::shared_ptr<render_settings> settings, skybox* sky)
 	: cam(std::make_unique<camera>(settings->get_image_width(), settings->get_image_height())), 
-	settings(settings), atrous(atrous), pool(std::thread::hardware_concurrency() - 2) {
+	settings(settings), pool(std::make_unique<thread_pool>(settings->worker_count)) {
 	initialize(sky);
 }
 
 void renderer::initialize(skybox* sky) {
 	cam = std::make_unique<camera>(settings->get_image_width(), settings->get_image_height());
 	scene = sky ? std::make_unique<world>(cam.get(), sky, settings) : std::make_unique<world>(cam.get(), settings);
+	pool = std::make_unique<thread_pool>(settings->worker_count);
 
 	cam->center = vec3(0.563264, -0.457538, -3.2588);
 	cam->pitch = 10.8;
@@ -58,7 +61,7 @@ void renderer::initialize(skybox* sky) {
 		),
 		std::make_unique<material>(
 			color(0.78, 0.48, 0.16), 1, 0, color(0.78, 0.48, 0.16)
-		)
+		), settings->use_bvh, settings->use_one_layer_bvh
 	));
 
 	// lights
@@ -117,7 +120,7 @@ void renderer::clear_accumulation() {
 }
 
 const std::vector<color>& renderer::get_final_render() {
-	scene->generate_image(&pool);
+	scene->generate_image(pool.get());
 	return cam->get_final_accumulation();
 }
 
@@ -129,9 +132,9 @@ void renderer::apply_post_processing(std::vector<color> hdr, std::vector<unsigne
 		});
 
 	// run an N-pass A-Trous denoiser
-	for (int pass = 0; pass < atrous->pass_count; pass++) {
+	for (int pass = 0; pass < settings->atrous_pass_count; pass++) {
 		const int step_size = std::pow(2, pass);
-		//atrous::atrous_pass(step_size, settings, hdr, normals, depths);
+		atrous::atrous_pass(step_size, settings, hdr, scene->normals, scene->depths);
 	}
 
 	for (int index = 0; index < hdr.size(); index++) {

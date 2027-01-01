@@ -3,13 +3,13 @@
 #include <algorithm>
 
 // TODO: Account for grazing angles (i.e. depths buffer)
-void atrous::atrous_pass(const int step_size, const atrous_settings& settings, 
+void atrous::atrous_pass(const int step_size, const std::shared_ptr<render_settings> settings,
                         std::vector<color>& framebuffer,
                         const std::vector<double>& normals,
                         const std::vector<double>& depths){
-    const int width = settings.image_width, height = settings.image_height;
+    const int width = settings->get_image_width(), height = settings->get_image_height();
 
-    const double effective_c_phi = settings.c_phi / static_cast<double>(step_size);
+    const double effective_c_phi = settings->atrous_c_phi / static_cast<double>(step_size);
 
     std::vector<color> temp_buffer(width * height);
 
@@ -18,7 +18,7 @@ void atrous::atrous_pass(const int step_size, const atrous_settings& settings,
             color sum_color;
             double sum_weight = 0;
 
-            const int index = y * settings.image_width + x;
+            const int index = y * settings->get_image_width() + x;
             const int scaled_index = index * 3; // unsigned char, rgb, 3 bytes per pixel
 
             const color c(framebuffer[index]);
@@ -51,7 +51,7 @@ void atrous::atrous_pass(const int step_size, const atrous_settings& settings,
                     // normal
                     const vec3 n_diff = n - n_tmp;
                     const double n_dist = n_diff.length_squared();
-                    const double n_weight = std::exp(-n_dist / settings.n_phi);
+                    const double n_weight = std::exp(-n_dist / settings->atrous_n_phi);
 
                     // depth
                     double d_weight = 0.0;
@@ -59,7 +59,7 @@ void atrous::atrous_pass(const int step_size, const atrous_settings& settings,
                         const double d_diff = d - d_tmp;
                         const double d_dist = d_diff * d_diff;
 
-                        d_weight = std::exp(-d_dist / settings.d_phi);
+                        d_weight = std::exp(-d_dist / settings->atrous_d_phi);
                     }
 
                     const double spatial_weight = kernel[ky + 2] * kernel[kx + 2];

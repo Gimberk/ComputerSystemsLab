@@ -191,12 +191,6 @@
     <ClInclude Include="src\renderer\utility\atrous.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="src\renderer\settings\atrous_settings.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="src\renderer\settings\settings.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="src\renderer\utility\pixel_statistics.h">
       <Filter>Header Files</Filter>
     </ClInclude>

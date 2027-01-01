@@ -141,11 +141,12 @@ const color world::estimate_indirect_lighting(const vec3& wo, const ray& incomin
 		const color next_throughput = throughput * albedo;
 
 		double rr_compensation = 1.0;
-		if (depth >= settings->russian_roulette_depth)
+		if (settings->use_rr && depth >= settings->russian_roulette_depth)
 			if (determine_russian_roulette_compensation(next_throughput, rr_compensation)) return world::BLACK;
 
 		const ray scattered(hit_point + normal * epsilon, reflected);
-		return albedo * rr_compensation * ray_color(scattered, depth + 1, 0.0, hit_point, true, true, next_throughput);
+		return albedo * (settings->use_rr ? rr_compensation : 1) * 
+			ray_color(scattered, depth + 1, 0.0, hit_point, true, true, next_throughput);
 	}
 
 	// targets for sample_bsdf output
@@ -161,11 +162,12 @@ const color world::estimate_indirect_lighting(const vec3& wo, const ray& incomin
 	const color next_throughput = throughput * bsdf_weight;
 
 	double rr_compensation = 1.0;
-	if (depth >= settings->russian_roulette_depth)
+	if (settings->use_rr && depth >= settings->russian_roulette_depth)
 		if (determine_russian_roulette_compensation(next_throughput, rr_compensation)) return world::BLACK;
 
 	const ray scattered(hit_point + normal * epsilon, wi);
-	return bsdf_weight * rr_compensation * ray_color(scattered, depth + 1, pdf, hit_point, true, false, next_throughput);
+	return bsdf_weight * (settings->use_rr ? rr_compensation : 1) * 
+		ray_color(scattered, depth + 1, pdf, hit_point, true, false, next_throughput);
 }
 
 // rr_compensation is the output compensation.
@@ -249,7 +251,7 @@ void world::generate_image(thread_pool* pool, bool output) {
 	}
 
 	// for multithreading
-	const int tile_size = 64;
+	const int tile_size = settings->tile_size;
 	const int tiles_x = (cam->image_width + tile_size - 1) / tile_size;
 	const int tiles_y = (cam->image_height + tile_size - 1) / tile_size;
 
@@ -295,12 +297,12 @@ void world::process_pixel_subsection(int start_x, int end_x, int start_y, int en
 			pixel_statistics& stats = cam->pixels[row * cam->image_width + c];
 
 			// adaptive sampling
-			if (stats.converged) continue;
+			if (settings->adaptive_sampling && stats.converged) continue;
 
 			auto pixel_center = cam->pixel00_location + cam->pixel_delta_u * c + cam->pixel_delta_v * row;
 			color average_color(0, 0, 0); // averaging the randomness of ray reflections fixes the jagged edges
 
-			for (int i = 0; i < cam->rays_per_pixel; i++) {
+			for (int i = 0; i < settings->samples_per_pixel; i++) {
 				double offset_u = utility::random_double64() - 0.5;
 				double offset_v = utility::random_double64() - 0.5;
 
@@ -312,7 +314,7 @@ void world::process_pixel_subsection(int start_x, int end_x, int start_y, int en
 				average_color += ray_color(r);
 			}
 
-			average_color /= cam->rays_per_pixel;
+			average_color /= settings->samples_per_pixel;
 			
 			// store pixel stats for adaptive sampling
 			stats.add_sample(average_color);

@@ -51,7 +51,7 @@ application_window::~application_window() {
 	ImGui_ImplGlfw_Shutdown();
 	ImGui::DestroyContext();
 
-	glad_glDeleteTextures(1, &texture);
+	glDeleteTextures(1, &texture);
 
 	glfwDestroyWindow(window);
 	glfwTerminate();
@@ -123,6 +123,15 @@ void application_window::end_frame() {
 }
 
 void application_window::update_texture(const std::vector<unsigned char>& frame, const int width, const int height) {
+	if (width != viewport_width || height != viewport_height) {
+		glDeleteTextures(1, &texture);
+
+		glCreateTextures(GL_TEXTURE_2D, 1, &texture);
+		glTextureParameteri(texture, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+		glTextureParameteri(texture, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+		glTextureStorage2D(texture, 1, GL_RGBA8, width, height);
+	}
+
 	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 	glTextureSubImage2D(texture, 0, 0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, frame.data());
 

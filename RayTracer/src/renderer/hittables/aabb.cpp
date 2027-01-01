@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <limits>
 
-const bool aabb::intersect(const ray& r, double& t_enter) {
+const bool aabb::intersect(const ray& r, double& t_enter) const {
 	double t_min = 0.0;
 	double t_max = std::numeric_limits<double>::infinity();
 
@@ -34,7 +34,7 @@ const bool aabb::intersect(const ray& r, double& t_enter) {
 	return t_max > 0.0;
 }
 
-const bool aabb::intersect(const ray& r) {
+const bool aabb::intersect(const ray& r) const {
 	double dummy;
 	return intersect(r, dummy);
 }

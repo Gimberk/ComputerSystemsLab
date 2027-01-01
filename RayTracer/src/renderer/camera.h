@@ -16,8 +16,6 @@ public:
 	double focal_length = 1;
 	point3 center;
 
-	const int rays_per_pixel = 1;
-
 	unsigned int max_threads = std::max(std::thread::hardware_concurrency(), (unsigned int)5);
 	//unsigned int max_threads = (unsigned int)1;
 

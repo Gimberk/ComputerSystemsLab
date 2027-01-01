@@ -11,9 +11,9 @@ public:
 
 	aabb(const point3& min, const point3& max) : min(min), max(max) {}
 
-	const bool intersect(const ray& r, double& t_enter);
+	const bool intersect(const ray& r, double& t_enter) const;
 
-	const bool intersect(const ray& r);
+	const bool intersect(const ray& r) const;
 
 	void pad(const double padding);
 

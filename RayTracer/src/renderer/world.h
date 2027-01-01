@@ -36,16 +36,12 @@ public:
 		settings(settings), cam(cam), sky(nullptr), normals(cam->image_width * cam->image_height * 3),
 		depths(cam->image_width * cam->image_height)  {
 		//file::load_frame_buffer_progress(&framebuffer);
-
-		load_settings();
 	}
 
 	world(camera* cam, skybox* sky, std::shared_ptr<render_settings>& settings) :
 		settings(settings), cam(cam), sky(sky), normals(cam->image_width * cam->image_height * 3),
 		depths(cam->image_width * cam->image_height) {
 		//file::load_frame_buffer_progress(&framebuffer);
-
-		load_settings();
 	}
 
 	void create_object(const std::shared_ptr<primitive>&);
@@ -92,8 +88,4 @@ private:
 	const double get_light_select_pdf() const { return 1.0 / emissive_objects.size(); }
 
 	const std::shared_ptr<primitive>& sample_random_light_source() const;
-
-	void load_settings() {
-		if (!settings->is_valid()) throw std::runtime_error("Invalid world settings.");
-	}
 };

@@ -4,8 +4,10 @@
 
 #include <cstdlib>
 
-mesh::mesh(const std::vector<std::shared_ptr<triangle>>& tris, std::unique_ptr<material> mat) : primitive(primitive_type::mesh,
-    std::move(mat)), tris(tris), acceleration(tris), bounding_box(compute_bounds()) {
+mesh::mesh(const std::vector<std::shared_ptr<triangle>>& tris, std::unique_ptr<material> mat, 
+    const bool use_acceleration, const bool use_one_layer_acceleration) :
+    primitive(primitive_type::mesh, std::move(mat)), tris(tris), acceleration(tris), 
+    bounding_box(compute_bounds()), use_acceleration(use_acceleration), use_one_layer_acceleration(use_one_layer_acceleration) {
     std::cout << "\nCreated mesh with " << tris.size() << " triangles!" << '\n';
 
     const material* raw_mat = this->get_material();
@@ -49,7 +51,30 @@ mesh::mesh(const std::vector<std::shared_ptr<triangle>>& tris, std::unique_ptr<m
 }
 
 const hit_record mesh::intersect(const ray& r) {
-    return acceleration.intersect(r);
+    if (use_acceleration) return acceleration.intersect(r);
+    return legacy_intersection(r);
+}
+
+const hit_record mesh::legacy_intersection(const ray& r) const {
+    if (use_one_layer_acceleration)
+        if (!bounding_box.intersect(r)) return hit_record();
+
+    triangle* closest = nullptr;
+    float closest_t = std::numeric_limits<float>::max();
+    int index = -1;
+
+    for (int i = 0; i < tris.size(); i++) {
+        const std::shared_ptr<triangle>& tri = tris[i];
+        const hit_record record = tri->intersect(r);
+        if (record.t > 0.0f && record.t < closest_t) {
+            closest_t = record.t;
+            index = i;
+            closest = tri.get();
+        }
+    }
+
+    if (closest_t == std::numeric_limits<float>::max()) return hit_record();
+    return hit_record(closest_t, closest);
 }
 
 const vec3 mesh::get_normal(const point3& p) const {
