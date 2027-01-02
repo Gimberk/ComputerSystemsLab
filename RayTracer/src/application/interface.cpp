@@ -128,8 +128,16 @@ namespace interface {
 
             //ImGui::SetNextItemWidth(-1);
             ImGui::SliderInt("Maximum ray depth", &settings->max_ray_depth, 1, 64);
+        }
 
-            ImGui::Checkbox("Adaptive Sampling", &settings->adaptive_sampling);
+        // ============================================================
+        // PERFORMANCE
+        // ============================================================
+
+        if (ImGui::CollapsingHeader("Performance", ImGuiTreeNodeFlags_DefaultOpen)) {
+            ImGui::Text("Adaptive Sampling");
+
+            ImGui::Checkbox("Enable Adaptive Sampling", &settings->adaptive_sampling);
 
             ImGui::BeginDisabled(!settings->adaptive_sampling);
 
@@ -141,18 +149,13 @@ namespace interface {
                 0.0001f, 0.1f, "%.5f");
 
             //ImGui::SetNextItemWidth(-1);
-            ImGui::SliderInt("Minimum samples", &settings->min_samples, 1, 1024);
+            ImGui::SliderInt("Minimum samples", &settings->min_samples, 1, 1000);
             //ImGui::SetNextItemWidth(-1);
-            ImGui::SliderInt("Samples Per Convergence Check", &settings->samples_per_convergence_check, 1, 512);
+            ImGui::SliderInt("Samples Per Convergence Check", &settings->samples_per_convergence_check, 1, 100);
 
             ImGui::EndDisabled();
-        }
 
-        // ============================================================
-        // PERFORMANCE
-        // ============================================================
-
-        if (ImGui::CollapsingHeader("Performance", ImGuiTreeNodeFlags_DefaultOpen)) {
+            ImGui::Separator();
 
             ImGui::Text("Multithreading");
 
@@ -182,6 +185,8 @@ namespace interface {
 
             ImGui::Checkbox("Enable SIMD", &settings->use_simd);
 
+            ImGui::Separator();
+
             ImGui::Text("Russian Roulette");
             ImGui::Checkbox("Enable Russian Roulette", &settings->use_rr);
 
@@ -195,16 +200,18 @@ namespace interface {
         // ============================================================
 
         if (ImGui::CollapsingHeader("Lighting")) {
-
-            ImGui::Checkbox("Direct lighting", &settings->direct_lighting);
-            ImGui::Checkbox("Indirect lighting", &settings->indirect_lighting);
+            if (ImGui::Checkbox("Compute Direct lighting", &settings->direct_lighting)) restart_render(settings);
+            if (ImGui::Checkbox("Compute Indirect lighting", &settings->indirect_lighting)) restart_render(settings);
 
             ImGui::Separator();
 
             ImGui::Text("Sampling");
 
-            ImGui::Checkbox("Next Event Estimation", &settings->use_nee);
+            ImGui::Checkbox("Enable Light Sampling (NEE)", &settings->use_nee);
+
+            ImGui::BeginDisabled(!settings->use_nee);
             ImGui::Checkbox("Multiple Importance Sampling", &settings->use_mis);
+            ImGui::EndDisabled();
 
             ImGui::Separator();
 
@@ -222,22 +229,24 @@ namespace interface {
         // ============================================================
 
         if (ImGui::CollapsingHeader("Post Processing", ImGuiTreeNodeFlags_DefaultOpen)) {
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Only applied after a frame is rendered; modifications are not accumulated. Changes can be applied while renderer is paused.");
 
-            ImGui::Checkbox("Enable denoising", &settings->denoising_enabled);
+            ImGui::Checkbox("Enable Denoising", &settings->denoising_enabled);
 
             ImGui::BeginDisabled(!settings->denoising_enabled);
 
             //ImGui::SetNextItemWidth(-1);
-            ImGui::SliderInt("Denoising passes", &settings->atrous_pass_count, 1, 10);
+            ImGui::SliderInt("Denoising Passes", &settings->atrous_pass_count, 1, 10);
 
             //ImGui::SetNextItemWidth(-1);
-            ImGui::SliderFloat("Color sensitivity", &settings->atrous_c_phi, 0.01f, 2.0f);
+            ImGui::SliderFloat("Color Sensitivity", &settings->atrous_c_phi, 0.01f, 2.0f);
 
             //ImGui::SetNextItemWidth(-1);
-            ImGui::SliderFloat("Depth sensitivity", &settings->atrous_n_phi, 0.001f, 1.0f);
+            ImGui::SliderFloat("Depth Sensitivity", &settings->atrous_n_phi, 0.001f, 1.0f);
 
             //ImGui::SetNextItemWidth(-1);
-            ImGui::SliderFloat("Normal sensitivity", &settings->atrous_d_phi, 0.001f, 1.0f);
+            ImGui::SliderFloat("Normal Sensitivity", &settings->atrous_d_phi, 0.001f, 1.0f);
 
             ImGui::EndDisabled();
 
@@ -245,9 +254,9 @@ namespace interface {
 
             ImGui::Text("Output");
 
-            ImGui::Checkbox("Tone mapping", &settings->tone_mapping);
+            ImGui::Checkbox("Tone Mapping", &settings->tone_mapping);
             //ImGui::SetNextItemWidth(-1);
-            ImGui::SliderFloat("Exposure", &settings->exposure, -5.0f, 5.0f);
+            ImGui::SliderFloat("Exposure", &settings->exposure, -20.0f, 20.0f);
         }
 
         // ============================================================
@@ -271,14 +280,24 @@ namespace interface {
             };
 
             //ImGui::SetNextItemWidth(-1);
-            ImGui::Combo("Visualization", &settings->debug_mode,
-                display_modes, IM_ARRAYSIZE(display_modes));
+            if (ImGui::Combo("Visualization", &settings->debug_mode,
+                display_modes, IM_ARRAYSIZE(display_modes))) restart_render(settings);
 
-            ImGui::Separator();
+            if (settings->debug_mode == display_mode::Depth) {
+                const double min_limit = 0.0;
+                if (ImGui::SliderScalar("Minimum Depth", ImGuiDataType_Double, &settings->minimum_depth_view, &min_limit, &settings->absolute_maximum_depth_view)) {
+                    if (settings->minimum_depth_view > settings->maximum_depth_view)
+                        settings->maximum_depth_view = settings->minimum_depth_view;
 
-            ImGui::Checkbox("Show BVH bounding boxes", &settings->show_bvh);
-            ImGui::Checkbox("Show light sources", &settings->show_lights);
-            ImGui::Checkbox("Show sample distribution", &settings->show_samples);
+                    restart_render(settings);
+                }
+                if (ImGui::SliderScalar("Maximum Depth", ImGuiDataType_Double, &settings->maximum_depth_view, &min_limit, &settings->absolute_maximum_depth_view)) {
+                    if (settings->maximum_depth_view < settings->minimum_depth_view)
+                        settings->minimum_depth_view = settings->maximum_depth_view;
+
+                    restart_render(settings);
+                }
+            }
         }
 
         // ============================================================

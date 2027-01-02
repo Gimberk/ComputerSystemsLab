@@ -58,7 +58,6 @@ const hit_record world::intersect_world(const ray& r) const {
 
 	for (const std::shared_ptr<primitive>& obj : get_objects()) {
 		if (obj->type == primitive_type::triangle) continue;
-		//if (obj->type == primitive_type::mesh) continue;
 
 		const hit_record hit = obj->intersect(r);
 
@@ -162,6 +161,7 @@ const color world::estimate_indirect_lighting(const vec3& wo, const ray& incomin
 	const color next_throughput = throughput * bsdf_weight;
 
 	double rr_compensation = 1.0;
+
 	if (settings->use_rr && depth >= settings->russian_roulette_depth)
 		if (determine_russian_roulette_compensation(next_throughput, rr_compensation)) return world::BLACK;
 
@@ -185,7 +185,6 @@ const bool world::determine_russian_roulette_compensation(const color& next_thro
 
 color world::ray_color(const ray& r, const int depth, const double previous_bsdf_pdf,
 	const point3& previous_point, const bool has_previous_surface, const bool previous_was_delta, const color& throughput) const {
-
 	if (depth >= settings->max_ray_depth) return BLACK;
 
 	hit_record record = intersect_world(r);
@@ -193,6 +192,11 @@ color world::ray_color(const ray& r, const int depth, const double previous_bsdf
 	if (!record.object) {
 		if (sky && sky->skybox_is_valid()) return sky->get_texture_sky_color(r);
 		return color(0.02, 0.15, 0.3);
+	}
+
+	if (settings->debug_mode == display_mode::Surface_Normals) {
+		const vec3 normal = record.object->get_normal(r.point(record.t));
+		return (normal + color(1.0)) * 0.5;
 	}
 
 	const primitive* obj = record.object;
@@ -209,18 +213,28 @@ color world::ray_color(const ray& r, const int depth, const double previous_bsdf
 		return emission * weight_bsdf;
 	}
 
+	if (settings->debug_mode == display_mode::Albedo) return mat->albedo;
+
 	// surface info
 	const point3 hit_point = r.point(record.t);
 	const vec3 normal = obj->get_normal(record, hit_point);
 	const vec3 wo = -unit_vector(r.direction());
 
-	const color direct = estimate_direct_lighting(wo, hit_point, normal, *mat);
-	const color indirect = estimate_indirect_lighting(wo, r, depth, hit_point, normal, *mat, throughput);
+	const color direct = settings->direct_lighting ? 
+		estimate_direct_lighting(wo, hit_point, normal, *mat) : color();
+	const color indirect = settings->indirect_lighting ? 
+		estimate_indirect_lighting(wo, r, depth, hit_point, normal, *mat, throughput) : color();
 
-	return indirect + direct;
+	switch (settings->debug_mode) {
+	case display_mode::Direct_Lighting:		return direct;
+	case display_mode::Indirect_Lighting:	return indirect;
+	default:								return direct + indirect;
+	}
 }
 
 void world::populate_buffers(std::vector<double>& normal_out, std::vector<double>& depth_out){
+	double max_depth = -1;
+
 	for (int y = 0; y < cam->image_height; y++) {
 		for (int x = 0; x < cam->image_width; x++) {
 			const auto pixel_center = cam->pixel00_location + cam->pixel_delta_u * x + cam->pixel_delta_v * y;
@@ -238,8 +252,11 @@ void world::populate_buffers(std::vector<double>& normal_out, std::vector<double
 			normal_out[3 * index + 2] = normal.z;
 
 			depth_out[index] = depth;
+			if (record.object) max_depth = max_depth > depth ? max_depth : depth; // reject infinite
 		}
 	}
+
+	settings->absolute_maximum_depth_view = max_depth;
 }
 
 void world::generate_image(thread_pool* pool, bool output) {
@@ -294,7 +311,8 @@ void world::generate_image(thread_pool* pool, bool output) {
 void world::process_pixel_subsection(int start_x, int end_x, int start_y, int end_y) {
 	for (int row = start_y; row < end_y; row++) {
 		for (int c = start_x; c < end_x; c++) {
-			pixel_statistics& stats = cam->pixels[row * cam->image_width + c];
+			const int index = row * settings->get_image_width() + c;
+			pixel_statistics& stats = cam->pixels[index];
 
 			// adaptive sampling
 			if (settings->adaptive_sampling && stats.converged) continue;
@@ -302,16 +320,24 @@ void world::process_pixel_subsection(int start_x, int end_x, int start_y, int en
 			auto pixel_center = cam->pixel00_location + cam->pixel_delta_u * c + cam->pixel_delta_v * row;
 			color average_color(0, 0, 0); // averaging the randomness of ray reflections fixes the jagged edges
 
-			for (int i = 0; i < settings->samples_per_pixel; i++) {
-				double offset_u = utility::random_double64() - 0.5;
-				double offset_v = utility::random_double64() - 0.5;
+			if (settings->debug_mode == display_mode::Depth) { 
+				const double c = depths[index] == std::numeric_limits<double>::infinity() ? 
+					0.0 : 
+					(depths[index] - settings->minimum_depth_view) / (settings->maximum_depth_view - settings->minimum_depth_view);
+				average_color = color(std::clamp(c, 0.0, 1.0));
+			}
+			else {
+				for (int i = 0; i < settings->samples_per_pixel; i++) {
+					double offset_u = utility::random_double64() - 0.5;
+					double offset_v = utility::random_double64() - 0.5;
 
-				auto sample_point = pixel_center + (cam->pixel_delta_u * offset_u) + (cam->pixel_delta_v * offset_v);
+					auto sample_point = pixel_center + (cam->pixel_delta_u * offset_u) + (cam->pixel_delta_v * offset_v);
 
-				auto ray_direction = sample_point - cam->center;
-				ray r(cam->center, ray_direction);
+					auto ray_direction = sample_point - cam->center;
+					ray r(cam->center, ray_direction);
 
-				average_color += ray_color(r);
+					average_color += ray_color(r);
+				}
 			}
 
 			average_color /= settings->samples_per_pixel;
@@ -322,7 +348,7 @@ void world::process_pixel_subsection(int start_x, int end_x, int start_y, int en
 				stats.converged = stats.is_converged(settings->absolute_tolerance, settings->relative_tolerance);
 
 			// add this color to the accumulation of each frame so far
-			cam->append_accumulation(c, row, average_color);
+			cam->append_accumulation(index, average_color);
 		}
 	}
 }

@@ -1,7 +1,6 @@
 #include "camera.h"
 
-void camera::append_accumulation(const int x, const int y, const color col) {
-	const int index = y * image_width + x;
+void camera::append_accumulation(const int index, const color col) {
 	accumulation[index] += col;
 }
 

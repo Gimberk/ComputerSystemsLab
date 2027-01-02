@@ -54,7 +54,7 @@ public:
 
 	const vec3 right_vector() const;
 
-	void append_accumulation(const int x, const int y, const color col);
+	void append_accumulation(const int index, const color col);
 
 	const std::vector<color>& get_final_accumulation() const { return accumulation; }
 

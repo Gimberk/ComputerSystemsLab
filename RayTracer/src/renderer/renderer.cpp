@@ -132,16 +132,23 @@ void renderer::apply_post_processing(std::vector<color> hdr, std::vector<unsigne
 		});
 
 	// run an N-pass A-Trous denoiser
-	for (int pass = 0; pass < settings->atrous_pass_count; pass++) {
-		const int step_size = std::pow(2, pass);
-		atrous::atrous_pass(step_size, settings, hdr, scene->normals, scene->depths);
+	if (settings->denoising_enabled) {
+		for (int pass = 0; pass < settings->atrous_pass_count; pass++) {
+			const int step_size = std::pow(2, pass);
+			atrous::atrous_pass(step_size, settings, hdr, scene->normals, scene->depths);
+		}
 	}
+
+	// use EV Stops scaling
+	const double exposure_scale = std::pow(2.0, settings->exposure);
 
 	for (int index = 0; index < hdr.size(); index++) {
 		color& averaged = hdr[index];
 
+		averaged *= exposure_scale;
+
 		// tone-map the pixels so they are all in the same format a S-RGB monitor expects them to be.
-		averaged = aces_filmic(averaged);
+		if (settings->tone_mapping) averaged = aces_filmic(averaged);
 
 		// apply gamma correction
 		const double inv_gamma = 1.0 / 2.2;

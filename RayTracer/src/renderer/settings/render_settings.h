@@ -3,12 +3,24 @@
 #include "../utility/vec3.h"
 #include "../utility/color.h"
 
+enum display_mode {
+    Final_Render,
+    Direct_Lighting,
+    Indirect_Lighting,
+    Albedo,
+    Surface_Normals,
+    Depth,
+    BVH_Visualization,
+    Sample_Count,
+    Variance
+};
+
 struct render_settings {
     double aspect_ratio = 16.0 / 9.0;
 
     // russian roulette settings
     int russian_roulette_depth = 5; // min depth before rr activation
-    bool use_rr = false;
+    bool use_rr = true;
 
     // adaptive sampling
     float absolute_tolerance = 0.005f, relative_tolerance = 0.05f;
@@ -39,12 +51,14 @@ struct render_settings {
 
     bool direct_lighting = true, indirect_lighting = true;
 
-    float exposure = 1.0f;
+    float exposure = 0.0f;
 
     int debug_mode = 0;
 
+    double minimum_depth_view = 0, maximum_depth_view = 100;
+    double absolute_maximum_depth_view = 500;
+
     bool tone_mapping = true;
-    bool show_bvh = false;
     bool show_lights = false;
     bool show_samples = false;
     bool multithreading = true;
@@ -61,7 +75,6 @@ struct render_settings {
     int samples_per_pixel = 1;
 
     bool adaptive_sampling = true;
-    bool denoising = true;
 
     bool running = false;
 

@@ -183,3 +183,11 @@ inline double max_component(const vec3& u){
 inline vec3 reflect(const vec3& u, const vec3& v) {
 	return u - 2 * dot(u, v) * v;
 }
+
+inline vec3 abs(const vec3& u) {
+	return vec3(std::abs(u.x), std::abs(u.y), std::abs(u.z));
+}
+
+inline vec3 pow(const vec3& u, const vec3& v) {
+	return vec3(std::pow(u.x, v.x), std::pow(u.y, v.y), std::pow(u.z, v.z));
+}
